@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, HttpException, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, HttpException, Post, Req } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import * as crypto from 'crypto';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -13,6 +13,32 @@ import logger from '../../common/utils/logger';
 const OTP_TTL_MINUTES = 10;
 const RESEND_COOLDOWN_SECONDS = 60;
 const MAX_ATTEMPTS = 5;
+
+// Simple in-memory rate limiter (per process): key -> request timestamps
+const RATE_WINDOW_MS = 15 * 60 * 1000;
+const hits = new Map<string, number[]>();
+
+const rateLimit = (key: string, max: number, windowMs = RATE_WINDOW_MS) => {
+  const now = Date.now();
+  const recent = (hits.get(key) || []).filter((t) => now - t < windowMs);
+  if (recent.length >= max) {
+    hits.set(key, recent);
+    throw new HttpException(
+      { error: 'Bạn thao tác quá nhiều lần, vui lòng thử lại sau' },
+      429,
+    );
+  }
+  recent.push(now);
+  hits.set(key, recent);
+};
+
+// Drop expired entries so the map cannot grow forever
+setInterval(() => {
+  const now = Date.now();
+  for (const [key, times] of hits) {
+    if (!times.some((t) => now - t < 60 * 60 * 1000)) hits.delete(key);
+  }
+}, 10 * 60 * 1000).unref();
 
 const normalizePhone = (value: any): string => {
   const digits = String(value || '').replace(/\D/g, '');
@@ -86,8 +112,11 @@ export class PasswordResetController {
   @Post('request')
   @Public()
   @HttpCode(200)
-  async request(@Body() body: any) {
+  async request(@Body() body: any, @Req() req: any) {
     const phone = this.parsePhone(body?.phone);
+    rateLimit(`req:ip:${req.ip}`, 10);
+    // Per-phone cap also stops resending codes to reset the 5-attempt limit
+    rateLimit(`req:phone:${phone}`, 5, 60 * 60 * 1000);
 
     const users = await this.prisma.raw<any[]>(FIND_USER_SQL, phone);
     const user = users[0];
@@ -148,8 +177,9 @@ export class PasswordResetController {
   @Post('verify')
   @Public()
   @HttpCode(200)
-  async verify(@Body() body: any) {
+  async verify(@Body() body: any, @Req() req: any) {
     const phone = this.parsePhone(body?.phone);
+    rateLimit(`verify:ip:${req.ip}`, 20);
     const code = this.parseCode(body?.code);
 
     const result = await this.prisma.$transaction(async (tx: any) => {
@@ -165,8 +195,9 @@ export class PasswordResetController {
   @Post('confirm')
   @Public()
   @HttpCode(200)
-  async confirm(@Body() body: any) {
+  async confirm(@Body() body: any, @Req() req: any) {
     const phone = this.parsePhone(body?.phone);
+    rateLimit(`confirm:ip:${req.ip}`, 20);
     const code = this.parseCode(body?.code);
     const newPassword = String(body?.new_password || '');
     const newPasswordConfirm = String(body?.new_password_confirm || '');
