@@ -251,6 +251,81 @@ export class NotificationService {
     }
   }
 
+  // ── Pre-match attendance summary ────────────────────────────────────────────
+
+  /**
+   * Sends the attendance stats (yes/no counts + names, plus the names of
+   * members who have not responded) to all active members for
+   * matches starting in ~2 hours. Stateless: the cron runs every 5 minutes and
+   * each run only covers one aligned 5-minute slice, so a match is picked up
+   * exactly once.
+   */
+  async sendPreMatchSummaries(): Promise<{ sessions: number; sent: number }> {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(
+      Math.floor((Date.now() + 2 * 60 * 60 * 1000) / SLICE) * SLICE,
+    );
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await this.prisma.attendance_sessions.findMany({
+      where: {
+        session_type: 'match',
+        status: 'active',
+        session_date: { gte: start, lt: end },
+      },
+    });
+
+    let sent = 0;
+    for (const session of sessions) {
+      const members = await this.teamUsers.getTeamUsers(session.team_id, {
+        status: 'active',
+      });
+      const records = await this.prisma.attendance_checkins.findMany({
+        where: { session_id: session.id },
+        select: { user_id: true, response: true },
+      });
+      const responseOf = new Map(
+        records.map((r: any) => [String(r.user_id), r.response]),
+      );
+
+      const yes = members.filter((m: any) => responseOf.get(String(m.id)) === 'yes');
+      const no = members.filter((m: any) => responseOf.get(String(m.id)) === 'no');
+      const pending = members.filter(
+        (m: any) => !['yes', 'no'].includes(responseOf.get(String(m.id)) as string),
+      );
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }),
+        location: session.location || 'TBD',
+        yes_names: yes.map((m: any) => m.full_name),
+        no_names: no.map((m: any) => m.full_name),
+        pending_names: pending.map((m: any) => m.full_name),
+      };
+
+      // Send to every active member (yes, no and not responded)
+      for (const member of members) {
+        if (!member.zalo_user_id) continue;
+        try {
+          await this.sendZaloMessage(
+            member.zalo_user_id,
+            'MATCH_ATTENDANCE_SUMMARY',
+            params,
+          );
+          sent++;
+          await sleep(150);
+        } catch (error: any) {
+          logger.error('Failed to send pre-match summary', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message,
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
   // ── Finance approval handlers (from inngest/handlers/financeEvents.js) ──────
 
   private async onApprovalPending(data: any): Promise<void> {

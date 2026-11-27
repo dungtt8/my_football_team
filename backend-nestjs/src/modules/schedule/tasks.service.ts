@@ -79,6 +79,21 @@ export class TasksService {
     }
   }
 
+  // ── attendance.pre-match-summary — every 5 minutes ─────────────────────────
+  @Cron('*/5 * * * *', UTC)
+  async preMatchSummary(): Promise<void> {
+    try {
+      const result = await this.notification.sendPreMatchSummaries();
+      if (result.sessions > 0) {
+        logger.info('[cron] attendance.pre-match-summary completed', { result });
+      }
+    } catch (error: any) {
+      logger.error('[cron] attendance.pre-match-summary failed', {
+        error: error.message,
+      });
+    }
+  }
+
   // ── finance.payment-deadline-check — daily 01:00 UTC ───────────────────────
   @Cron('0 1 * * *', UTC)
   async financePaymentDeadlineCheck(): Promise<void> {
