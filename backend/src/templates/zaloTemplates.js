@@ -77,6 +77,15 @@ const templates = {
     `Không tham gia (${p.no_names.length}): ${p.no_names.join(', ') || '-'}\n\n` +
     `Chưa phản hồi: ${p.pending_count}`,
 
+    BIRTHDAY_ANNOUNCEMENT: (p) =>
+    `🎂 SINH NHẬT HÔM NAY\n` +
+    `Hôm nay là sinh nhật của ${p.names.join(', ')}.\n` +
+    `Cùng gửi lời chúc mừng nhé! 🎉`,
+
+    BIRTHDAY_GREETING: (p) =>
+    `🎉 Chúc mừng sinh nhật ${p.name}!\n` +
+    `Cả đội chúc bạn một tuổi mới thật nhiều sức khỏe và niềm vui. ⚽`,
+
     CAMPAIGN_PAYMENT_REMINDER: (p) =>
     `NHẮC ĐÓNG QUỸ\n` +
     `Quỹ: ${p.campaign_name}\n` +

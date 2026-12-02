@@ -213,6 +213,23 @@ const preMatchSummaryScheduledJob = inngest.createFunction(
   }
 );
 
+/**
+ * Birthday Notification Scheduled Job
+ * Runs daily at 01:00 UTC (08:00 Vietnam); announces birthdays to team members.
+ */
+const birthdayNotificationScheduledJob = inngest.createFunction(
+  { id: 'members.birthday-notifications' },
+  { cron: '0 1 * * *' },
+  async ({ step }) => {
+    const notificationService = require('../services/notificationService');
+    const result = await step.run('send-birthday-notifications', async () => {
+      return await notificationService.sendBirthdayNotifications();
+    });
+    logger.info('[cron] members.birthday-notifications completed', { result });
+    return result;
+  }
+);
+
 module.exports = {
   events,
   createMonthlyReminderFunction: monthlyReminderHandler,
@@ -234,4 +251,5 @@ module.exports = {
   financeClosingCheckScheduledJob,
   checkInNotificationScheduledJob,
   preMatchSummaryScheduledJob,
+  birthdayNotificationScheduledJob,
 };

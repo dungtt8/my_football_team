@@ -1,4 +1,5 @@
 const db = require('../config/database');
+const { parseBirthDate, formatBirthDate } = require('../utils/birthDate');
 const bcrypt = require('bcryptjs');
 const { handleError, ValidationError, NotFoundError, ConflictError } = require('../services/errorService');
 const logger = require('../utils/logger');
@@ -1000,7 +1001,7 @@ const updateJerseyNumber = async (req, res) => {
 const updateProfile = async (req, res) => {
     try {
         const userId = req.user.user_id;
-        const { full_name, phone } = req.body;
+        const { full_name, phone, birth_date } = req.body;
 
         // Validate inputs
         if (full_name !== undefined && (!full_name || !full_name.trim())) {
@@ -1014,6 +1015,11 @@ const updateProfile = async (req, res) => {
         const updateData = {};
         if (full_name !== undefined) updateData.full_name = full_name.trim();
         if (phone !== undefined) updateData.phone = phone || null;
+        if (birth_date !== undefined) updateData.birth_date = parseBirthDate(birth_date);
+
+        if (Object.keys(updateData).length === 0) {
+            throw new ValidationError('No fields to update');
+        }
 
         // Update user
         const [updated] = await db('users')
@@ -1028,6 +1034,7 @@ const updateProfile = async (req, res) => {
             email: updated.email,
             full_name: updated.full_name,
             phone: updated.phone,
+            birth_date: formatBirthDate(updated.birth_date),
         });
     } catch (error) {
         return handleError(error, req, res, {

@@ -25,6 +25,8 @@ const validatePhoneAndPassword = (phone, password) => {
     if (!phoneRegex.test(phone)) throw new ValidationError('Invalid phone number format');
 };
 
+const { parseBirthDate, formatBirthDate } = require('../utils/birthDate');
+
 // Builds the JWT + response payload shared by login and register.
 const buildAuthResponse = async (user, isNewUser) => {
     const allTeams = await getUserTeams(user.id);
@@ -53,7 +55,7 @@ const buildAuthResponse = async (user, isNewUser) => {
         logger.info('User has no team, redirecting to onboarding', { user_id: user.id });
         return {
             token,
-            user: { id: user.id, phone: user.phone, email: user.email, full_name: user.full_name, role: 'member', team_id: null },
+            user: { id: user.id, phone: user.phone, email: user.email, full_name: user.full_name, birth_date: formatBirthDate(user.birth_date), role: 'member', team_id: null },
             team: null,
             has_team: false,
             teams: [],
@@ -65,7 +67,7 @@ const buildAuthResponse = async (user, isNewUser) => {
 
     return {
         token,
-        user: { id: user.id, phone: user.phone, email: user.email, full_name: user.full_name, role: currentRole, team_id: currentTeam.id },
+        user: { id: user.id, phone: user.phone, email: user.email, full_name: user.full_name, birth_date: formatBirthDate(user.birth_date), role: currentRole, team_id: currentTeam.id },
         team: currentTeam,
         has_team: true,
         teams: allTeams,
@@ -101,9 +103,11 @@ const phoneLoginHandler = async (req, res) => {
 // Phone + password registration — rejects phone numbers that already have an account.
 const phoneRegisterHandler = async (req, res) => {
     try {
-        const { phone, full_name, password } = req.body;
+        const { phone, full_name, password, birth_date } = req.body;
         validatePhoneAndPassword(phone, password);
         if (!full_name) throw new ValidationError('Full name is required');
+        if (!birth_date) throw new ValidationError('Vui lòng nhập ngày tháng năm sinh');
+        const birthDate = parseBirthDate(birth_date);
 
         logger.info('Phone registration initiated', { phone: phone.substring(0, 7) + '****' });
 
@@ -115,7 +119,7 @@ const phoneRegisterHandler = async (req, res) => {
         const password_hash = await hashPassword(password);
         const email = `phone_${phone.replace(/\D/g, '')}@football-team.local`;
         const [user] = await db('users')
-            .insert({ phone, full_name, email, password_hash, status: 'active', created_at: new Date() })
+            .insert({ phone, full_name, birth_date: birthDate, email, password_hash, status: 'active', created_at: new Date() })
             .returning('*');
         logger.info('New user registered via phone', { user_id: user.id });
 
