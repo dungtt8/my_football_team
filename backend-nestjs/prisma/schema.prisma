@@ -28,6 +28,7 @@ model users {
   full_name      String?   @db.VarChar(255)
   zalo_user_id   String?   @db.VarChar(255)
   phone          String?   @db.VarChar(20)
+  birth_date     DateTime? @db.Date
   status         String?   @default("active") @db.VarChar(50)
   deactivated_at DateTime?
   last_login_at  DateTime?

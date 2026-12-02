@@ -8,6 +8,8 @@ export interface User {
     email: string
     name: string
     full_name?: string
+    phone?: string
+    birth_date?: string | null
     avatar?: string
 }
 

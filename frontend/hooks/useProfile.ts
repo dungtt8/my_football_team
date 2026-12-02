@@ -8,13 +8,14 @@ export interface UserProfile {
     email: string
     full_name: string
     phone?: string
+    birth_date?: string | null
 }
 
 export interface UseProfileReturn {
     profile: UserProfile | null
     loading: boolean
     error: Error | null
-    updateProfile: (data: { full_name?: string; phone?: string }) => Promise<UserProfile>
+    updateProfile: (data: { full_name?: string; phone?: string; birth_date?: string }) => Promise<UserProfile>
     changePassword: (data: {
         current_password: string
         new_password: string
@@ -28,7 +29,7 @@ export const useProfile = (): UseProfileReturn => {
     const [profile, setProfile] = useState<UserProfile | null>(null)
 
     const updateProfile = useCallback(
-        async (data: { full_name?: string; phone?: string }) => {
+        async (data: { full_name?: string; phone?: string; birth_date?: string }) => {
             try {
                 setLocalError(null)
                 const result = await request<UserProfile>('/profile', 'PUT', data)

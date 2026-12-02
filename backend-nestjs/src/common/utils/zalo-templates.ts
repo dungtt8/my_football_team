@@ -85,6 +85,15 @@ const templates: Record<string, (p: any) => string> = {
     `Hạn đóng: ${p.deadline}\n\n` +
     `Bạn chưa đóng quỹ này, vui lòng thanh toán sớm.`,
 
+  BIRTHDAY_ANNOUNCEMENT: (p) =>
+    `🎂 SINH NHẬT HÔM NAY\n` +
+    `Hôm nay là sinh nhật của ${p.names.join(', ')}.\n` +
+    `Cùng gửi lời chúc mừng nhé! 🎉`,
+
+  BIRTHDAY_GREETING: (p) =>
+    `🎉 Chúc mừng sinh nhật ${p.name}!\n` +
+    `Cả đội chúc bạn một tuổi mới thật nhiều sức khỏe và niềm vui. ⚽`,
+
   PASSWORD_RESET_OTP: (p) =>
     `${p.code} là mã đặt lại mật khẩu của bạn \n\n` +
     `KHÔNG CHIA SẺ MÃ NÀY VỚI BẤT KỲ AI.`,

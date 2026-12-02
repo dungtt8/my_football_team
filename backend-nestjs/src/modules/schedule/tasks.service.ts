@@ -94,6 +94,19 @@ export class TasksService {
     }
   }
 
+  // ── members.birthday-notifications — daily 01:00 UTC (08:00 Vietnam) ────────
+  @Cron('0 1 * * *', UTC)
+  async birthdayNotifications(): Promise<void> {
+    try {
+      const result = await this.notification.sendBirthdayNotifications();
+      logger.info('[cron] members.birthday-notifications completed', { result });
+    } catch (error: any) {
+      logger.error('[cron] members.birthday-notifications failed', {
+        error: error.message,
+      });
+    }
+  }
+
   // ── finance.payment-deadline-check — daily 01:00 UTC ───────────────────────
   @Cron('0 1 * * *', UTC)
   async financePaymentDeadlineCheck(): Promise<void> {

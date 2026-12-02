@@ -326,6 +326,73 @@ export class NotificationService {
     return { sessions: sessions.length, sent };
   }
 
+  /**
+   * Announce today's birthdays (Vietnam time) to every active member of each
+   * team, and send a greeting to the birthday person.
+   */
+  async sendBirthdayNotifications(): Promise<{ birthdays: number; sent: number }> {
+    const today = new Date().toLocaleDateString('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }); // YYYY-MM-DD
+    const todayMd = today.slice(5);
+    // In non-leap years, Feb 29 birthdays are celebrated on Feb 28
+    const year = Number(today.slice(0, 4));
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const matchLeapDay = todayMd === '02-28' && !isLeap;
+
+    const teams = await this.prisma.teams.findMany({
+      where: { deleted_at: null },
+      select: { id: true },
+    });
+
+    let birthdays = 0;
+    let sent = 0;
+    // Members of several teams must not get the same message twice
+    const sentKeys = new Set<string>();
+    for (const team of teams) {
+      const members = await this.teamUsers.getTeamUsers(team.id, {
+        status: 'active',
+        columns: ['u.id', 'u.zalo_user_id', 'u.full_name', 'u.birth_date'],
+      });
+      const celebrants = members.filter(
+        (m: any) => {
+          if (!m.birth_date) return false;
+          const md = new Date(m.birth_date).toISOString().slice(5, 10);
+          return md === todayMd || (matchLeapDay && md === '02-29');
+        },
+      );
+      if (celebrants.length === 0) continue;
+      birthdays += celebrants.length;
+
+      const celebrantIds = new Set(celebrants.map((m: any) => String(m.id)));
+      const names = celebrants.map((m: any) => m.full_name);
+
+      for (const member of members) {
+        if (!member.zalo_user_id) continue;
+        const isCelebrant = celebrantIds.has(String(member.id));
+        const key = `${member.zalo_user_id}:${isCelebrant ? 'self' : names.join('|')}`;
+        if (sentKeys.has(key)) continue;
+        sentKeys.add(key);
+        try {
+          await this.sendZaloMessage(
+            member.zalo_user_id,
+            isCelebrant ? 'BIRTHDAY_GREETING' : 'BIRTHDAY_ANNOUNCEMENT',
+            isCelebrant ? { name: member.full_name } : { names },
+          );
+          sent++;
+          await sleep(150);
+        } catch (error: any) {
+          logger.error('Failed to send birthday notification', {
+            member_id: member.id,
+            team_id: team.id,
+            error: error.message,
+          });
+        }
+      }
+    }
+    return { birthdays, sent };
+  }
+
   // ── Finance approval handlers (from inngest/handlers/financeEvents.js) ──────
 
   private async onApprovalPending(data: any): Promise<void> {

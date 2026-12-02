@@ -11,6 +11,7 @@ import { TeamService } from '../team/team.service';
 import { Public } from '../../common/decorators/public.decorator';
 import { AuthenticationError, ValidationError } from '../../common/errors/business-errors';
 import logger from '../../common/utils/logger';
+import { parseBirthDate, formatBirthDate } from '../../common/utils/helpers';
 
 /**
  * Port of backend/src/handlers/authHandler.js + phoneAuthHandler.js.
@@ -100,9 +101,11 @@ export class AuthController {
   @Public()
   @HttpCode(200)
   async phoneRegister(@Body() body: any) {
-    const { phone, full_name, password } = body;
+    const { phone, full_name, password, birth_date } = body;
     this.validatePhoneAndPassword(phone, password);
     if (!full_name) throw new ValidationError('Full name is required');
+    if (!birth_date) throw new ValidationError('Vui lòng nhập ngày tháng năm sinh');
+    const birthDate = parseBirthDate(birth_date);
 
     const existing = await this.prisma.users.findFirst({ where: { phone } });
     if (existing) {
@@ -115,6 +118,7 @@ export class AuthController {
       data: {
         phone,
         full_name,
+        birth_date: birthDate,
         email,
         password_hash,
         status: 'active',
@@ -161,6 +165,7 @@ export class AuthController {
         phone: user.phone,
         email: user.email,
         full_name: user.full_name,
+        birth_date: formatBirthDate(user.birth_date),
         role: currentRole,
         team_id: currentTeam?.id ?? null,
       },

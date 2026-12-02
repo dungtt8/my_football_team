@@ -28,6 +28,7 @@ import {
 } from '../../common/errors/business-errors';
 import { imageMulterOptions } from '../../common/upload/multer-options';
 import { utcToGmt7, gmt7ToUtc } from '../../common/utils/timezone';
+import { parseBirthDate, formatBirthDate } from '../../common/utils/helpers';
 import {
   DAYS_OF_WEEK,
   daysUntil,
@@ -59,7 +60,7 @@ export class TeamController {
   @HttpCode(200)
   async updateProfile(@Body() body: any, @CurrentUser() user: any) {
     const userId = user.user_id;
-    const { full_name, phone } = body;
+    const { full_name, phone, birth_date } = body;
 
     if (full_name !== undefined && (!full_name || !full_name.trim())) {
       throw new ValidationError('Full name cannot be empty');
@@ -69,6 +70,7 @@ export class TeamController {
     }
 
     const updateData: any = {};
+    if (birth_date !== undefined) updateData.birth_date = parseBirthDate(birth_date);
     if (full_name !== undefined) updateData.full_name = full_name.trim();
     if (phone !== undefined) updateData.phone = phone || null;
 
@@ -82,6 +84,7 @@ export class TeamController {
       email: updated.email,
       full_name: updated.full_name,
       phone: updated.phone,
+      birth_date: formatBirthDate(updated.birth_date),
     };
   }
 

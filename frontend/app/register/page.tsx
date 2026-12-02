@@ -11,6 +11,7 @@ function RegisterFormContent() {
     const { isAuthenticated, isLoading, setAuthData } = useAuth()
     const [phone, setPhone] = useState('')
     const [fullName, setFullName] = useState('')
+    const [birthDate, setBirthDate] = useState('')
     const [password, setPassword] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [error, setError] = useState('')
@@ -28,7 +29,7 @@ function RegisterFormContent() {
         setIsSubmitting(true)
 
         try {
-            if (!phone || !fullName || !password) {
+            if (!phone || !fullName || !birthDate || !password) {
                 throw new Error('Vui lòng nhập đầy đủ thông tin')
             }
             if (password.length < 8) {
@@ -39,7 +40,7 @@ function RegisterFormContent() {
             const response = await fetch(`${apiUrl}/auth/phone/register`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ phone, full_name: fullName, password }),
+                body: JSON.stringify({ phone, full_name: fullName, birth_date: birthDate, password }),
             })
 
             const data = await response.json()
@@ -181,6 +182,33 @@ function RegisterFormContent() {
                                 onBlur={() => setFocusedField(null)}
                                 className="w-full bg-transparent focus:outline-none text-base"
                                 style={{ color: 'var(--ink)', padding: '14px 18px 14px 40px' }}
+                                required
+                            />
+                        </div>
+                    </div>
+
+                    {/* Birth date */}
+                    <div>
+                        <label className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
+                            Ngày tháng năm sinh
+                        </label>
+                        <div
+                            className="relative rounded-2xl transition-all duration-200"
+                            style={{
+                                background: focusedField === 'birth' ? 'var(--surface)' : 'var(--surface-2)',
+                                border: `1.5px solid ${focusedField === 'birth' ? 'var(--brand)' : 'var(--line)'}`,
+                                boxShadow: focusedField === 'birth' ? '0 0 0 3px rgba(18,183,106,0.12)' : 'none',
+                            }}
+                        >
+                            <input
+                                type="date"
+                                value={birthDate}
+                                max={new Date().toISOString().slice(0, 10)}
+                                onChange={(e) => setBirthDate(e.target.value)}
+                                onFocus={() => setFocusedField('birth')}
+                                onBlur={() => setFocusedField(null)}
+                                className="w-full bg-transparent focus:outline-none text-base"
+                                style={{ color: 'var(--ink)', padding: '14px 18px' }}
                                 required
                             />
                         </div>

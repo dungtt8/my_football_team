@@ -23,13 +23,14 @@ const G = {
 
 export default function SettingsPage() {
     const router = useRouter()
-    const { user, team, isLoading: authLoading } = useAuth()
+    const { user, team, role, allTeams, isLoading: authLoading, setAuthData } = useAuth()
     const { toast } = useToast()
     const { updateProfile, changePassword } = useProfile()
     const { request: apiRequest } = useApi()
 
     const [fullName, setFullName] = useState('')
     const [phone, setPhone] = useState('')
+    const [birthDate, setBirthDate] = useState('')
     const [jerseyNumber, setJerseyNumber] = useState('')
 
     const [editingField, setEditingField] = useState<string | null>(null)
@@ -42,6 +43,7 @@ export default function SettingsPage() {
         if (authLoading || !user) return
         setFullName((user as any)?.full_name || user?.name || '')
         setPhone((user as any)?.phone || '')
+        setBirthDate(user?.birth_date || '')
     }, [user, authLoading])
 
     const handleProfileFieldSave = async (field: string, value: string) => {
@@ -52,10 +54,16 @@ export default function SettingsPage() {
 
         setSavingField(field)
         try {
-            await updateProfile({
+            const updated = await updateProfile({
                 ...(field === 'fullName' && { full_name: value }),
                 ...(field === 'phone' && { phone: value }),
+                ...(field === 'birthDate' && { birth_date: value }),
             })
+            // Keep the cached user in sync so the new values survive reloads
+            const token = localStorage.getItem('auth_token')
+            if (user && token && updated) {
+                setAuthData(token, { ...user, full_name: updated.full_name, phone: updated.phone, birth_date: updated.birth_date }, team, role || 'member', allTeams)
+            }
             toast('Đã lưu thành công', 'success')
             setEditingField(null)
         } catch (err) {
@@ -260,6 +268,59 @@ export default function SettingsPage() {
                     ) : (
                         <p style={{ margin: 0, padding: '10px 12px', background: G.glass, borderRadius: '8px', color: G.t1, fontSize: '14px' }}>
                             {phone || 'Chưa cập nhật'}
+                        </p>
+                    )}
+                </div>
+                {/* Birth date */}
+                <div style={{ marginBottom: '16px' }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                        <label style={{ fontSize: '13px', color: G.t2, fontWeight: 500 }}>Ngày tháng năm sinh</label>
+                        {editingField !== 'birthDate' && (
+                            <button
+                                onClick={() => setEditingField('birthDate')}
+                                style={{ background: 'none', border: 'none', color: G.accent, cursor: 'pointer', fontSize: '12px' }}
+                            >
+                                Sửa
+                            </button>
+                        )}
+                    </div>
+                    {editingField === 'birthDate' ? (
+                        <div style={{ display: 'flex', gap: '8px' }}>
+                            <input
+                                type="date"
+                                value={birthDate}
+                                max={new Date().toISOString().slice(0, 10)}
+                                onChange={(e) => setBirthDate(e.target.value)}
+                                style={{
+                                    flex: 1,
+                                    padding: '10px 12px',
+                                    background: G.glass,
+                                    border: `1px solid ${G.accent}`,
+                                    borderRadius: '8px',
+                                    color: G.t1,
+                                    fontSize: '14px',
+                                }}
+                            />
+                            <button
+                                onClick={() => handleProfileFieldSave('birthDate', birthDate)}
+                                disabled={savingField === 'birthDate'}
+                                style={{
+                                    padding: '10px 16px',
+                                    background: 'rgba(18,183,106,0.20)',
+                                    border: `1px solid ${G.accent}`,
+                                    borderRadius: '8px',
+                                    color: G.accent,
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    cursor: savingField === 'birthDate' ? 'not-allowed' : 'pointer',
+                                }}
+                            >
+                                {savingField === 'birthDate' ? 'Lưu...' : 'Lưu'}
+                            </button>
+                        </div>
+                    ) : (
+                        <p style={{ margin: 0, padding: '10px 12px', background: G.glass, borderRadius: '8px', color: G.t1, fontSize: '14px' }}>
+                            {birthDate ? birthDate.split('-').reverse().join('/') : 'Chưa cập nhật'}
                         </p>
                     )}
                 </div>
