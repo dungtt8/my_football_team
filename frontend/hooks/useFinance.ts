@@ -41,7 +41,15 @@ export interface MonthlyFinanceSummary {
     expense: number
 }
 
+export interface MemberIncomeReport {
+    months: string[] // 'YYYY-MM', oldest first
+    members: { user_id: string; full_name: string; amounts: Record<string, number>; total: number }[]
+    totals: Record<string, number>
+}
+
 export interface UseFinanceReturn {
+    getMemberIncome: () => Promise<MemberIncomeReport | null>
+    updateMemberIncome: (userId: string, month: string, amount: number) => Promise<void>
     listTransactions: (params?: Record<string, any>) => Promise<Transaction[]>
     getTransactionDetail: (id: string) => Promise<Transaction>
     submitTransaction: (data: any) => Promise<Transaction>
@@ -203,6 +211,28 @@ export const useFinance = (): UseFinanceReturn => {
         [request]
     )
 
+    const getMemberIncome = useCallback(
+        async () => {
+            try {
+                setLocalError(null)
+                return await request<MemberIncomeReport>('/finance/member-income', 'GET')
+            } catch (err) {
+                const error = err instanceof Error ? err : new Error('Failed to fetch member income')
+                setLocalError(error)
+                console.error('Error fetching member income:', error)
+                return null
+            }
+        },
+        [request]
+    )
+
+    const updateMemberIncome = useCallback(
+        async (userId: string, month: string, amount: number) => {
+            await request('/finance/member-income', 'PUT', { user_id: userId, month, amount })
+        },
+        [request]
+    )
+
     const getClosingPeriod = useCallback(
         async () => {
             try {
@@ -231,6 +261,8 @@ export const useFinance = (): UseFinanceReturn => {
         getPendingApprovals,
         getFinanceBalance,
         getMonthlySummary,
+        getMemberIncome,
+        updateMemberIncome,
         getClosingPeriod,
         getPaymentDeadline,
         loading,

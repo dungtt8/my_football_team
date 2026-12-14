@@ -5,6 +5,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -316,6 +317,123 @@ export class FinanceController {
     }
 
     return { team_id: teamId, months: summary };
+  }
+
+  // Member income report: rows = active members, columns = months
+  @Get('finance/member-income')
+  @Roles('member', 'co_manager', 'owner')
+  async getMemberIncome(@CurrentTeam() team: any) {
+    const teamId = team.id;
+
+    const members = await this.prisma.raw<any[]>(
+      `SELECT u.id, u.full_name
+       FROM users u
+       JOIN team_members tm ON tm.user_id = u.id
+       WHERE tm.team_id = $1 AND tm.status = 'active'
+       ORDER BY u.full_name ASC`,
+      bi(teamId),
+    );
+
+    const rows = await this.prisma.raw<any[]>(
+      `SELECT ca.user_id,
+              TO_CHAR(ft.transaction_date, 'YYYY-MM') AS month,
+              SUM(ft.amount) AS amount
+       FROM campaign_assignments ca
+       JOIN fund_transactions ft ON ft.id = ca.transaction_id
+       WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
+       GROUP BY ca.user_id, month
+       UNION ALL
+       SELECT ft.submitted_by AS user_id,
+              TO_CHAR(ft.transaction_date, 'YYYY-MM') AS month,
+              SUM(ft.amount) AS amount
+       FROM fund_transactions ft
+       WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
+         AND ft.campaign_id IS NULL
+       GROUP BY ft.submitted_by, month`,
+      bi(teamId),
+    );
+
+    const now = new Date();
+    const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const firstKey = rows.reduce((min, r) => (r.month < min ? r.month : min), nowKey);
+
+    const months: string[] = [];
+    let [y, m] = firstKey.split('-').map(Number);
+    while (`${y}-${String(m).padStart(2, '0')}` <= nowKey) {
+      months.push(`${y}-${String(m).padStart(2, '0')}`);
+      m++;
+      if (m > 12) { m = 1; y++; }
+    }
+
+    const byUser = new Map<string, any>(
+      members.map((u) => [String(u.id), { user_id: String(u.id), full_name: u.full_name, amounts: {}, total: 0 }]),
+    );
+    const totals: Record<string, number> = {};
+    rows.forEach((r) => {
+      const row = byUser.get(String(r.user_id));
+      if (!row) return;
+      const amt = toNum(r.amount);
+      row.amounts[r.month] = (row.amounts[r.month] || 0) + amt;
+      row.total += amt;
+      totals[r.month] = (totals[r.month] || 0) + amt;
+    });
+
+    return { months, members: Array.from(byUser.values()), totals };
+  }
+
+  // Set a member's income for one month (owner only); records the difference as an income adjustment
+  @Put('finance/member-income')
+  @Roles('owner')
+  async updateMemberIncome(
+    @CurrentTeam() team: any,
+    @CurrentUser() user: any,
+    @Body() body: { user_id: string; month: string; amount: number },
+  ) {
+    const teamId = team.id;
+    const { user_id, month, amount } = body;
+    if (!user_id || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) {
+      throw new ValidationError('user_id and month (YYYY-MM) are required');
+    }
+    if (typeof amount !== 'number' || amount < 0) {
+      throw new ValidationError('Amount must be a non-negative number');
+    }
+
+    const member = await this.prisma.raw<any[]>(
+      `SELECT 1 FROM team_members WHERE team_id = $1 AND user_id = $2 AND status = 'active'`,
+      bi(teamId),
+      bi(user_id),
+    );
+    if (!member.length) throw new ValidationError('Member not found');
+
+    const cur = await this.prisma.raw<any[]>(
+      `SELECT COALESCE(SUM(ft.amount), 0) AS total
+       FROM fund_transactions ft
+       LEFT JOIN campaign_assignments ca ON ca.transaction_id = ft.id
+       WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
+         AND TO_CHAR(ft.transaction_date, 'YYYY-MM') = $3
+         AND (ca.user_id = $2 OR (ft.campaign_id IS NULL AND ft.submitted_by = $2))`,
+      bi(teamId),
+      bi(user_id),
+      month,
+    );
+
+    const delta = amount - toNum(cur[0]?.total);
+    if (delta !== 0) {
+      const [y, m] = month.split('-').map(Number);
+      await this.prisma.raw(
+        `INSERT INTO fund_transactions
+           (team_id, submitted_by, amount, description, transaction_type, status,
+            approved_by, approved_at, transaction_date, created_at, updated_at)
+         VALUES ($1, $2, $3, $4, 'income', 'approved', $5, NOW(), $6, NOW(), NOW())`,
+        bi(teamId),
+        bi(user_id),
+        delta,
+        `Điều chỉnh thu ${month}`,
+        bi(user.id),
+        new Date(y, m - 1, 15, 12),
+      );
+    }
+    return { user_id, month, amount };
   }
 
   @Get('team/finance/closing-period')

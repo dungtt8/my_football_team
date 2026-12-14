@@ -212,6 +212,10 @@ export default function FinancePage() {
         </div>
     )
 
+    const reportButtonEl = (
+        <button className="btn btn-ghost btn-block" onClick={() => router.push('/app/finance/report')}>📊 Báo cáo thu theo thành viên</button>
+    )
+
     const createButtonEl = (
         <button className="btn btn-ghost btn-block" onClick={() => setShowForm(true)}>+ Báo cáo khoản chi</button>
     )
@@ -245,6 +249,7 @@ export default function FinancePage() {
                     {pillsEl}
                     {approvalQueueEl}
                     {transactionsListEl}
+                    {reportButtonEl}
                     {createButtonEl}
                 </div>
             </div>
@@ -257,6 +262,7 @@ export default function FinancePage() {
                     {pillsEl}
                     {approvalQueueEl}
                     {transactionsListEl}
+                    {reportButtonEl}
                     {createButtonEl}
                 </div>
             </div>
