@@ -279,21 +279,35 @@ export class FinanceController {
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
     const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
     const monthRows = await this.prisma.raw<any[]>(
-      `SELECT
-         SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END) AS total_income,
-         SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END) AS total_expense
+      `SELECT SUM(amount) AS total_expense
        FROM fund_transactions
-       WHERE team_id = $1 AND status = 'approved'
+       WHERE team_id = $1 AND status = 'approved' AND transaction_type = 'expense'
          AND transaction_date >= $2 AND transaction_date < $3`,
       bi(teamId),
       monthStart,
       monthEnd,
     );
 
+    // Income of the month uses the SAME basis as the member income report
+    // (/finance/member-income): a payment counts in the month of its campaign's
+    // fund_month, falling back to transaction_date for non-campaign income.
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const incomeRows = await this.prisma.raw<any[]>(
+      `SELECT SUM(ft.amount) AS total
+       FROM fund_transactions ft
+       LEFT JOIN campaigns c ON c.id = ft.campaign_id
+       WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
+         AND (ft.campaign_id IS NULL
+              OR EXISTS (SELECT 1 FROM campaign_assignments ca WHERE ca.transaction_id = ft.id))
+         AND COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) = $2`,
+      bi(teamId),
+      monthKey,
+    );
+
     return {
       team_id: teamId,
       total_balance: balance,
-      total_income: toNum(monthRows[0]?.total_income),
+      total_income: toNum(incomeRows[0]?.total),
       total_expense: toNum(monthRows[0]?.total_expense),
       currency: 'VND',
     };
@@ -392,12 +406,13 @@ export class FinanceController {
     );
     const totals: Record<string, number> = {};
     rows.forEach((r) => {
+      const amt = toNum(r.amount);
+      // Totals include members who left, so they match the fund's real income
+      totals[r.month] = (totals[r.month] || 0) + amt;
       const row = byUser.get(String(r.user_id));
       if (!row) return;
-      const amt = toNum(r.amount);
       row.amounts[r.month] = (row.amounts[r.month] || 0) + amt;
       row.total += amt;
-      totals[r.month] = (totals[r.month] || 0) + amt;
     });
 
     return { months, members: Array.from(byUser.values()), totals };

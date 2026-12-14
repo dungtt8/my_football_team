@@ -376,9 +376,22 @@ const getBalance = async (req, res) => {
       .where('transaction_date', '>=', monthStart)
       .where('transaction_date', '<', monthEnd)
       .select(
-        db.raw(`SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END) as total_income`),
         db.raw(`SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END) as total_expense`)
       )
+      .first();
+
+    // Income of the month uses the SAME basis as the member income report
+    // (/finance/member-income): a payment counts in the month of its campaign's
+    // fund_month, falling back to transaction_date for non-campaign income.
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const monthIncome = await db('fund_transactions as ft')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
+      .where('ft.team_id', teamId)
+      .where('ft.status', 'approved')
+      .where('ft.transaction_type', 'income')
+      .whereRaw(`(ft.campaign_id IS NULL OR EXISTS (SELECT 1 FROM campaign_assignments ca WHERE ca.transaction_id = ft.id))`)
+      .whereRaw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) = ?`, [monthKey])
+      .sum({ total: 'ft.amount' })
       .first();
 
     const allTimeIncome = parseFloat(allTime.total_income) || 0;
@@ -388,7 +401,7 @@ const getBalance = async (req, res) => {
     return res.json({
       team_id: teamId,
       total_balance: balance,
-      total_income: parseFloat(thisMonth.total_income) || 0,
+      total_income: parseFloat(monthIncome.total) || 0,
       total_expense: parseFloat(thisMonth.total_expense) || 0,
       currency: 'VND'
     });
@@ -508,12 +521,13 @@ const getMemberIncome = async (req, res) => {
     const byUser = new Map(members.map(u => [String(u.id), { user_id: u.id, full_name: u.full_name, amounts: {}, total: 0 }]));
     const totals = {};
     rows.forEach(r => {
+      const amt = parseFloat(r.amount) || 0;
+      // Totals include members who left, so they match the fund's real income
+      totals[r.month] = (totals[r.month] || 0) + amt;
       const row = byUser.get(String(r.user_id));
       if (!row) return; // member no longer active
-      const amt = parseFloat(r.amount) || 0;
       row.amounts[r.month] = (row.amounts[r.month] || 0) + amt;
       row.total += amt;
-      totals[r.month] = (totals[r.month] || 0) + amt;
     });
 
     return res.json({ months, members: Array.from(byUser.values()), totals });
