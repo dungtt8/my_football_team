@@ -214,12 +214,32 @@ const preMatchSummaryScheduledJob = inngest.createFunction(
 );
 
 /**
+ * Post-match Performance Reminder Scheduled Job
+ * Runs every 5 minutes; ~2 hours after a match starts, reminds attending
+ * members who have not logged goals/assists yet.
+ */
+const postMatchPerformanceScheduledJob = inngest.createFunction(
+  { id: 'attendance.post-match-performance' },
+  { cron: '*/5 * * * *' },
+  async ({ step }) => {
+    const notificationService = require('../services/notificationService');
+    const result = await step.run('send-post-match-performance-reminders', async () => {
+      return await notificationService.sendPostMatchPerformanceReminders();
+    });
+    if (result.sessions > 0) {
+      logger.info('[cron] attendance.post-match-performance completed', { result });
+    }
+    return result;
+  }
+);
+
+/**
  * Birthday Notification Scheduled Job
- * Runs daily at 01:00 UTC (08:00 Vietnam); announces birthdays to team members.
+ * Runs daily at 17:00 UTC (00:00 Vietnam); announces birthdays to team members.
  */
 const birthdayNotificationScheduledJob = inngest.createFunction(
   { id: 'members.birthday-notifications' },
-  { cron: '0 1 * * *' },
+  { cron: '0 17 * * *' },
   async ({ step }) => {
     const notificationService = require('../services/notificationService');
     const result = await step.run('send-birthday-notifications', async () => {
@@ -251,5 +271,6 @@ module.exports = {
   financeClosingCheckScheduledJob,
   checkInNotificationScheduledJob,
   preMatchSummaryScheduledJob,
+  postMatchPerformanceScheduledJob,
   birthdayNotificationScheduledJob,
 };

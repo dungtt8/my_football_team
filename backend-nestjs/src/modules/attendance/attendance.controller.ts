@@ -12,6 +12,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { GamificationService } from './gamification.service';
 import { NotificationService } from '../notification/notification.service';
 import { CheckinService } from './checkin.service';
+import { MatchExpenseService } from './match-expense.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, CurrentTeam } from '../../common/decorators/current-user.decorator';
 import {
@@ -31,6 +32,7 @@ export class AttendanceController {
     private readonly gamification: GamificationService,
     private readonly notification: NotificationService,
     private readonly checkin: CheckinService,
+    private readonly matchExpense: MatchExpenseService,
   ) {}
 
   @Post('sessions')
@@ -90,6 +92,7 @@ export class AttendanceController {
     });
 
     await this.checkin.createCheckinsForSession(session.id, teamId);
+    await this.matchExpense.createPitchFeeExpense(session, teamId, userId);
 
     await this.notification.emitEvent('attendance.session_created', {
       session_id: session.id,

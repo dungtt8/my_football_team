@@ -261,6 +261,26 @@ export class TeamController {
       });
     }
 
+    // Backfill assignments for campaigns created before this member joined —
+    // campaign_assignments is otherwise only populated at campaign creation time,
+    // so a member who joins later would never see (or be reminded about) them.
+    const activeCampaigns = await this.prisma.campaigns.findMany({
+      where: { team_id: team.id, status: 'active' },
+      select: { id: true },
+    });
+    if (activeCampaigns.length > 0) {
+      await this.prisma.campaign_assignments.createMany({
+        data: activeCampaigns.map((c: any) => ({
+          campaign_id: c.id,
+          user_id: bi(userId),
+          status: 'pending_confirmation',
+          created_at: new Date(),
+          updated_at: new Date(),
+        })),
+        skipDuplicates: true,
+      });
+    }
+
     const role = existing?.role || 'member';
     const allTeams = await this.team.getUserTeams(userId);
     const token = this.auth.generateJWT(
@@ -361,7 +381,7 @@ export class TeamController {
     const teamId = user.team_id;
     const members = await this.prisma.raw<any[]>(
       `SELECT u.id, u.full_name, u.email, u.phone, tm.role, tm.status,
-              tm.created_at, u.last_login_at
+              tm.created_at, tm.jersey_number, u.last_login_at
        FROM team_members tm
        JOIN users u ON u.id = tm.user_id
        WHERE tm.team_id = $1 AND tm.status = 'active'
@@ -756,6 +776,33 @@ export class TeamController {
 
     if (reqBody.fund) {
       const fund = reqBody.fund;
+      if (fund.team_fund_amount !== undefined) {
+        if (fund.team_fund_amount === null || fund.team_fund_amount === '') {
+          updates.team_fund_amount = null;
+        } else {
+          const amount = Number(fund.team_fund_amount);
+          if (isNaN(amount) || amount < 0) {
+            throw new ValidationError('Team fund amount must be a non-negative number');
+          }
+          if (amount > 0 && amount < 1000) {
+            throw new ValidationError(
+              'Team fund amount looks too small — did you mean to enter it in whole đồng (e.g. 150000 instead of 150)?',
+            );
+          }
+          updates.team_fund_amount = amount;
+        }
+      }
+      if (fund.pitch_fee_amount !== undefined) {
+        if (fund.pitch_fee_amount === null || fund.pitch_fee_amount === '') {
+          updates.pitch_fee_amount = null;
+        } else {
+          const fee = Number(fund.pitch_fee_amount);
+          if (isNaN(fee) || fee < 0) {
+            throw new ValidationError('Pitch fee must be a non-negative number');
+          }
+          updates.pitch_fee_amount = fee;
+        }
+      }
       if (fund.bank_account_number !== undefined) {
         if (fund.bank_account_number && typeof fund.bank_account_number === 'string') {
           const accountNumber = fund.bank_account_number.trim();
@@ -1008,6 +1055,8 @@ export class TeamController {
           : {}),
       },
       fund: {
+        team_fund_amount: team.team_fund_amount != null ? Number(team.team_fund_amount) : null,
+        pitch_fee_amount: (team as any).pitch_fee_amount != null ? Number((team as any).pitch_fee_amount) : null,
         bank_account_number: team.bank_account_number,
         bank_name: team.bank_name,
         qr_code_url: team.fund_qr_code_url,

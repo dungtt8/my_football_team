@@ -326,6 +326,69 @@ export class NotificationService {
     return { sessions: sessions.length, sent };
   }
 
+  // ── Post-match performance reminder ─────────────────────────────────────────
+
+  /**
+   * ~2 hours after a match's start time, remind attending members who have not
+   * yet logged goals/assists. Stateless like the pre-match summary: each 5-minute
+   * cron run covers one aligned slice, so a match is picked up exactly once.
+   */
+  async sendPostMatchPerformanceReminders(): Promise<{ sessions: number; sent: number }> {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(
+      Math.floor((Date.now() - 2 * 60 * 60 * 1000) / SLICE) * SLICE,
+    );
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await this.prisma.attendance_sessions.findMany({
+      where: {
+        session_type: 'match',
+        status: { not: 'cancelled' },
+        session_date: { gte: start, lt: end },
+      },
+    });
+
+    let sent = 0;
+    for (const session of sessions) {
+      const [members, yesRecords, logged] = await Promise.all([
+        this.teamUsers.getTeamUsers(session.team_id, { status: 'active' }),
+        this.prisma.attendance_checkins.findMany({
+          where: { session_id: session.id, response: 'yes' },
+          select: { user_id: true },
+        }),
+        this.prisma.raw<any[]>(
+          'SELECT user_id FROM match_performances WHERE session_id = $1',
+          session.id,
+        ),
+      ]);
+      const attending = new Set(yesRecords.map((r: any) => String(r.user_id)));
+      const done = new Set(logged.map((r: any) => String(r.user_id)));
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }),
+        location: session.location || 'TBD',
+      };
+
+      for (const member of members) {
+        const id = String(member.id);
+        if (!member.zalo_user_id || !attending.has(id) || done.has(id)) continue;
+        try {
+          await this.sendZaloMessage(member.zalo_user_id, 'MATCH_PERFORMANCE_REMINDER', params);
+          sent++;
+          await sleep(150);
+        } catch (error: any) {
+          logger.error('Failed to send performance reminder', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message,
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
   /**
    * Announce today's birthdays (Vietnam time) to every active member of each
    * team, and send a greeting to the birthday person.

@@ -296,7 +296,7 @@ class NotificationService {
   }
 
   /**
-   * Send yes/no attendance stats to everyone who answered "yes" for matches
+   * Send attendance stats (yes/no names + names not responded) to all active members for matches
    * starting in ~2 hours. Stateless: the cron runs every 5 minutes and each run
    * only covers one aligned 5-minute slice, so a match is picked up once.
    */
@@ -320,6 +320,7 @@ class NotificationService {
 
       const yes = members.filter(m => responseOf.get(String(m.id)) === 'yes');
       const no = members.filter(m => responseOf.get(String(m.id)) === 'no');
+      const pending = members.filter(m => !['yes', 'no'].includes(responseOf.get(String(m.id))));
       const params = {
         session_time: new Date(session.session_date).toLocaleString('vi-VN', {
           timeZone: 'Asia/Ho_Chi_Minh'
@@ -327,10 +328,11 @@ class NotificationService {
         location: session.location || 'TBD',
         yes_names: yes.map(m => m.full_name),
         no_names: no.map(m => m.full_name),
-        pending_count: members.length - yes.length - no.length
+        pending_names: pending.map(m => m.full_name)
       };
 
-      for (const member of yes) {
+      // Send to every active member (yes, no and not responded)
+      for (const member of members) {
         if (!member.zalo_user_id) continue;
         try {
           await this.sendZaloMessage(member.zalo_user_id, 'MATCH_ATTENDANCE_SUMMARY', params);
@@ -338,6 +340,57 @@ class NotificationService {
           await sleep(150);
         } catch (error) {
           logger.error('Failed to send pre-match summary', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  /**
+   * ~2 hours after a match's start time, remind attending members who have not
+   * yet logged goals/assists. Stateless like the pre-match summary: each 5-minute
+   * cron run covers one aligned slice, so a match is picked up once.
+   */
+  async sendPostMatchPerformanceReminders() {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(Math.floor((Date.now() - 2 * 60 * 60 * 1000) / SLICE) * SLICE);
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await db('attendance_sessions')
+      .where({ session_type: 'match' })
+      .whereNot('status', 'cancelled')
+      .where('session_date', '>=', start)
+      .where('session_date', '<', end);
+
+    let sent = 0;
+    for (const session of sessions) {
+      const members = await getTeamUsers(session.team_id, { status: 'active' });
+      const yesRows = await db('attendance_checkins')
+        .where({ session_id: session.id, response: 'yes' }).select('user_id');
+      const loggedRows = await db('match_performances')
+        .where({ session_id: session.id }).select('user_id');
+      const attending = new Set(yesRows.map(r => String(r.user_id)));
+      const done = new Set(loggedRows.map(r => String(r.user_id)));
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh'
+        }),
+        location: session.location || 'TBD'
+      };
+
+      for (const member of members) {
+        const id = String(member.id);
+        if (!member.zalo_user_id || !attending.has(id) || done.has(id)) continue;
+        try {
+          await this.sendZaloMessage(member.zalo_user_id, 'MATCH_PERFORMANCE_REMINDER', params);
+          sent++;
+          await sleep(150);
+        } catch (error) {
+          logger.error('Failed to send performance reminder', {
             member_id: member.id,
             session_id: session.id,
             error: error.message

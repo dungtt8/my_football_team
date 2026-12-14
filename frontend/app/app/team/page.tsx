@@ -161,7 +161,7 @@ export default function TeamMembersPage() {
                                         }}>{initials(m.full_name || 'U')}</div>
                                         <div style={{ minWidth: 0 }}>
                                             <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: G.t1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                                {m.full_name}{isMe ? ' (tôi)' : ''}
+                                                {m.jersey_number ? `#${m.jersey_number} ` : ''}{m.full_name}{isMe ? ' (tôi)' : ''}
                                             </p>
                                             <p style={{ margin: '2px 0 0', fontSize: '11px', color: G.t3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {m.phone || m.email}

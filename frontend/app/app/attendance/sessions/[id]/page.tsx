@@ -204,7 +204,6 @@ export default function SessionDetailPage() {
                     myCheckinResponse={myCheckin?.response}
                     homeScore={session.home_score}
                     awayScore={session.away_score}
-                    sessionActive={isActive}
                     onResultUpdated={(updates) => setSession(prev => prev ? { ...prev, ...updates } : prev)}
                 />
             )}

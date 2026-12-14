@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotificationService } from '../notification/notification.service';
 import { CheckinService } from './checkin.service';
+import { MatchExpenseService } from './match-expense.service';
 import {
   NotFoundError,
   ValidationError,
@@ -70,6 +71,7 @@ export class SessionSchedulingService {
     private readonly prisma: PrismaService,
     private readonly notification: NotificationService,
     private readonly checkin: CheckinService,
+    private readonly matchExpense: MatchExpenseService,
   ) {}
 
   shouldCreateSession(team: any): boolean {
@@ -162,6 +164,7 @@ export class SessionSchedulingService {
       });
 
       await this.checkin.createCheckinsForSession(session.id, teamId);
+      await this.matchExpense.createPitchFeeExpense(session, teamId);
 
       await this.prisma.teams.update({
         where: { id: bi(teamId) },

@@ -6,6 +6,7 @@ const db = require('../config/database');
 const logger = require('../utils/logger');
 const notificationService = require('./notificationService');
 const checkinService = require('./checkinService');
+const matchExpenseService = require('./matchExpenseService');
 const { ValidationError, NotFoundError } = require('./errorService');
 
 const DAYS_OF_WEEK = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
@@ -187,6 +188,7 @@ const createAutoSession = async (teamId) => {
 
         // Auto-create checkin rows for all active members
         await checkinService.createCheckinsForSession(session.id, teamId);
+        await matchExpenseService.createPitchFeeExpense(session, teamId);
 
         // Update team's last_auto_session_created_at
         await db('teams').where({ id: teamId }).update({

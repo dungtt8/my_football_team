@@ -69,13 +69,20 @@ const templates = {
     `Địa điểm: ${p.location}\n\n` +
     `Bạn chưa phản hồi tham gia. Trả lời "1" nếu THAM GIA, "2" nếu KHÔNG THAM GIA`,
 
+    MATCH_PERFORMANCE_REMINDER: (p) =>
+    `CẬP NHẬT THÀNH TÍCH TRẬN ĐẤU\n` +
+    `Trận ${p.session_time}\n` +
+    `Địa điểm: ${p.location}\n\n` +
+    `Bạn đã tham gia trận này nhưng chưa cập nhật thành tích. ` +
+    `Vui lòng vào ứng dụng nhập số bàn thắng và kiến tạo của bạn.`,
+
     MATCH_ATTENDANCE_SUMMARY: (p) =>
     `THỐNG KÊ TRẬN ĐẤU (còn 2 tiếng)\n` +
     `Giờ đá: ${p.session_time}\n` +
     `Địa điểm: ${p.location}\n\n` +
     `Tham gia (${p.yes_names.length}): ${p.yes_names.join(', ') || '-'}\n\n` +
     `Không tham gia (${p.no_names.length}): ${p.no_names.join(', ') || '-'}\n\n` +
-    `Chưa phản hồi: ${p.pending_count}`,
+    `Chưa phản hồi (${p.pending_names.length}): ${p.pending_names.join(', ') || '-'}`,
 
     BIRTHDAY_ANNOUNCEMENT: (p) =>
     `🎂 SINH NHẬT HÔM NAY\n` +
