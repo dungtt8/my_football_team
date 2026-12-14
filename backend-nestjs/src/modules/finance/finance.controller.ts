@@ -105,6 +105,12 @@ export class FinanceController {
 
     const where: any = { team_id: bi(teamId) };
     if (status) where.status = status;
+    // Optional date range on transaction_date: from (inclusive), to (exclusive)
+    if (query.from || query.to) {
+      where.transaction_date = {};
+      if (query.from) where.transaction_date.gte = new Date(query.from);
+      if (query.to) where.transaction_date.lt = new Date(query.to);
+    }
 
     const total = await this.prisma.fund_transactions.count({ where });
     const transactions = await this.prisma.fund_transactions.findMany({

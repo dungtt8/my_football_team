@@ -105,6 +105,10 @@ const listTransactions = async (req, res) => {
       query = query.where('status', status);
     }
 
+    // Optional date range on transaction_date: from (inclusive), to (exclusive)
+    if (req.query.from) query = query.where('transaction_date', '>=', new Date(req.query.from));
+    if (req.query.to) query = query.where('transaction_date', '<', new Date(req.query.to));
+
     const total = await query.clone().count('* as count').first();
     const transactions = await query
       .orderBy('created_at', 'desc')

@@ -1,0 +1,153 @@
+'use client'
+
+import React, { useEffect, useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { Transaction } from '@/hooks/useFinance'
+
+interface Props {
+    // Loads transactions of a month; from inclusive, to exclusive (ISO strings)
+    loadMonth: (from: string, to: string) => Promise<Transaction[]>
+    // Change this value to force a reload (e.g. after submitting a new expense)
+    refreshKey?: unknown
+}
+
+const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+const fmtMoney = (n: number) => (n?.toLocaleString('vi-VN') ?? '0') + 'đ'
+// Compact amount for small calendar cells: 1.200.000 -> 1,2tr, 350.000 -> 350k
+const fmtShort = (n: number) =>
+    n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}tr` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`
+
+const pad = (n: number) => String(n).padStart(2, '0')
+const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+
+export default function ExpenseCalendar({ loadMonth, refreshKey }: Props) {
+    const router = useRouter()
+    const today = new Date()
+    const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
+    const [selected, setSelected] = useState<string>(dayKey(today))
+    const [txs, setTxs] = useState<Transaction[]>([])
+    const [loading, setLoading] = useState(false)
+
+    useEffect(() => {
+        let cancelled = false
+        setLoading(true)
+        // transaction_date is stored as UTC midnight of the picked day, so use UTC bounds
+        const from = new Date(Date.UTC(cursor.getFullYear(), cursor.getMonth(), 1))
+        const to = new Date(Date.UTC(cursor.getFullYear(), cursor.getMonth() + 1, 1))
+        loadMonth(from.toISOString(), to.toISOString())
+            .then(list => { if (!cancelled) setTxs(list) })
+            .catch(() => { if (!cancelled) setTxs([]) })
+            .finally(() => { if (!cancelled) setLoading(false) })
+        return () => { cancelled = true }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [cursor, refreshKey])
+
+    // Group expenses (not rejected) by the picked day (UTC date part of transaction_date)
+    const byDay = useMemo(() => {
+        const map: Record<string, Transaction[]> = {}
+        for (const tx of txs) {
+            if (tx.transaction_type === 'income' || tx.status === 'rejected') continue
+            const k = tx.transaction_date
+                ? new Date(tx.transaction_date).toISOString().slice(0, 10)
+                : tx.created_at ? dayKey(new Date(tx.created_at)) : null
+            if (!k) continue
+            ;(map[k] ||= []).push(tx)
+        }
+        return map
+    }, [txs])
+
+    const year = cursor.getFullYear()
+    const month = cursor.getMonth()
+    const daysInMonth = new Date(year, month + 1, 0).getDate()
+    const offset = (new Date(year, month, 1).getDay() + 6) % 7 // Monday first
+    const cells: (number | null)[] = [
+        ...Array(offset).fill(null),
+        ...Array.from({ length: daysInMonth }, (_, i) => i + 1),
+    ]
+
+    const monthTotal = Object.values(byDay).flat().reduce((s, t) => s + Number(t.amount || 0), 0)
+    const selectedList = byDay[selected] || []
+    const todayKey = dayKey(today)
+
+    const shiftMonth = (delta: number) => {
+        const next = new Date(year, month + delta, 1)
+        setCursor(next)
+        // Select first day of new month (or today when it is the current month)
+        setSelected(dayKey(next.getMonth() === today.getMonth() && next.getFullYear() === today.getFullYear() ? today : next))
+    }
+
+    return (
+        <div>
+            <div className="card pad">
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
+                    <button className="pill" onClick={() => shiftMonth(-1)} aria-label="Tháng trước">‹</button>
+                    <div style={{ textAlign: 'center' }}>
+                        <div className="sec-title" style={{ margin: 0 }}>Tháng {month + 1}/{year}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 2 }}>
+                            Tổng chi: <b style={{ color: 'var(--danger)' }}>{loading ? '...' : '-' + fmtMoney(monthTotal)}</b>
+                        </div>
+                    </div>
+                    <button className="pill" onClick={() => shiftMonth(1)} aria-label="Tháng sau">›</button>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
+                    {WEEKDAYS.map(w => (
+                        <div key={w} style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', padding: '4px 0' }}>{w}</div>
+                    ))}
+                    {cells.map((day, i) => {
+                        if (day === null) return <div key={`e${i}`} />
+                        const k = `${year}-${pad(month + 1)}-${pad(day)}`
+                        const list = byDay[k] || []
+                        const total = list.reduce((s, t) => s + Number(t.amount || 0), 0)
+                        const isSel = k === selected
+                        return (
+                            <div
+                                key={k}
+                                onClick={() => setSelected(k)}
+                                style={{
+                                    minHeight: 56, borderRadius: 10, padding: '4px 2px', cursor: 'pointer', textAlign: 'center',
+                                    border: `1px solid ${isSel ? 'var(--ink)' : k === todayKey ? 'var(--brand-600)' : 'var(--line)'}`,
+                                    background: list.length ? 'var(--danger-050)' : 'var(--surface)',
+                                    boxShadow: isSel ? '0 0 0 1px var(--ink)' : undefined,
+                                }}
+                            >
+                                <div style={{ fontSize: 13, fontWeight: k === todayKey ? 800 : 600 }}>{day}</div>
+                                {list.length > 0 && (
+                                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger)', marginTop: 2, lineHeight: 1.2 }}>
+                                        -{fmtShort(total)}
+                                        {list.length > 1 && <div style={{ color: 'var(--ink-3)', fontWeight: 600 }}>{list.length} khoản</div>}
+                                    </div>
+                                )}
+                            </div>
+                        )
+                    })}
+                </div>
+            </div>
+
+            {/* Expenses of the selected day */}
+            <div className="sec-title" style={{ margin: '16px 0 8px' }}>
+                Khoản chi ngày {selected.split('-').reverse().slice(0, 2).join('/')}
+            </div>
+            {selectedList.length === 0 ? (
+                <div className="card pad" style={{ textAlign: 'center', color: 'var(--ink-3)', fontSize: 13 }}>Không có khoản chi</div>
+            ) : (
+                <div className="card">
+                    {selectedList.map(tx => (
+                        <div key={tx.id} className="row" onClick={() => router.push(`/app/finance/${tx.id}`)} style={{ cursor: 'pointer' }}>
+                            <div className="lead" style={{ background: 'var(--danger-050)' }}>⬆️</div>
+                            <div className="rc">
+                                <b>{tx.description || 'Chi tiêu'}</b>
+                                <small>
+                                    {tx.status === 'pending' ? 'Chờ duyệt' : 'Đã duyệt'}
+                                    {tx.submitted_by_name ? ` · ${tx.submitted_by_name}` : ''}
+                                </small>
+                            </div>
+                            <span className="amt-neg">-{fmtMoney(tx.amount)}</span>
+                        </div>
+                    ))}
+                </div>
+            )}
+        </div>
+    )
+}

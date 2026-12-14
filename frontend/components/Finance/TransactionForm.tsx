@@ -45,7 +45,8 @@ const labelStyle: React.CSSProperties = {
 }
 
 export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLoading = false, onCancel }) => {
-    const todayStr = new Date().toISOString().split('T')[0]
+    // Local date (not UTC) so the default day is correct in Vietnam time
+    const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
 
     const [formData, setFormData] = useState({
         description: '',

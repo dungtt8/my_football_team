@@ -9,6 +9,7 @@ import { TransactionForm, TransactionFormData } from '@/components/Finance/Trans
 import { PaymentQRDisplay } from '@/components/Finance/PaymentQRDisplay'
 import { QRCodeSettings } from '@/components/Finance/QRCodeSettings'
 import MonthlyFundChart from '@/components/Finance/MonthlyFundChart'
+import ExpenseCalendar from '@/components/Finance/ExpenseCalendar'
 
 const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
@@ -34,7 +35,7 @@ export default function FinancePage() {
     const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null)
     const [rejectReason, setRejectReason] = useState('')
     const [processingId, setProcessingId] = useState<string | null>(null)
-    const [filter, setFilter] = useState<'all' | 'income' | 'expense'>('all')
+    const [calendarKey, setCalendarKey] = useState(0)
 
     useEffect(() => {
         // Only load data after auth has finished loading and user is authenticated
@@ -81,7 +82,7 @@ export default function FinancePage() {
             await submitTransaction(data)
             toast('Đã gửi báo cáo chi tiêu', 'success')
             setShowForm(false)
-            setTransactions(await listTransactions({ limit: 10 }))
+            setCalendarKey(k => k + 1)
         } catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
         finally { setIsSubmitting(false) }
     }
@@ -113,10 +114,6 @@ export default function FinancePage() {
 
     const fmtMoney = (n: number) => (n?.toLocaleString('vi-VN') ?? '0') + 'đ'
     const fmtDate = (d: string | undefined) => d ? new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''
-
-    const filteredTransactions = transactions.filter(tx =>
-        filter === 'all' ? true : tx.transaction_type === filter
-    )
 
     // ---- Reusable pieces ----
 
@@ -157,14 +154,6 @@ export default function FinancePage() {
         </div>
     )
 
-    const pillsEl = (
-        <div className="pills">
-            <div className={`pill${filter === 'all' ? ' on' : ''}`} onClick={() => setFilter('all')}>Tất cả</div>
-            <div className={`pill${filter === 'income' ? ' on' : ''}`} onClick={() => setFilter('income')}>Thu</div>
-            <div className={`pill${filter === 'expense' ? ' on' : ''}`} onClick={() => setFilter('expense')}>Chi</div>
-        </div>
-    )
-
     const approvalQueueEl = isManager && approvals.length > 0 && (
         <div>
             <div className="sec-title" style={{ marginBottom: 12 }}>Chờ duyệt ({approvals.length})</div>
@@ -190,26 +179,11 @@ export default function FinancePage() {
         </div>
     )
 
-    const transactionsListEl = isLoading ? (
-        <div className="card pad" style={{ textAlign: 'center', color: G.t3, fontSize: 13 }}>Đang tải...</div>
-    ) : filteredTransactions.length === 0 ? (
-        <div className="card pad" style={{ textAlign: 'center', color: G.t3, fontSize: 13 }}>Chưa có giao dịch nào</div>
-    ) : (
-        <div className="card">
-            {filteredTransactions.map(tx => {
-                const isIncome = tx.transaction_type === 'income'
-                return (
-                    <div key={tx.id} className="row" onClick={() => router.push(`/app/finance/${tx.id}`)} style={{ cursor: 'pointer' }}>
-                        <div className="lead" style={{ background: isIncome ? 'var(--brand-050)' : 'var(--danger-050)' }}>{isIncome ? '⬇️' : '⬆️'}</div>
-                        <div className="rc">
-                            <b>{tx.description || 'Chi tiêu'}</b>
-                            <small>{fmtDate(tx.transaction_date || tx.created_at)}{tx.submitted_by_name ? ` · ${tx.submitted_by_name}` : ''}</small>
-                        </div>
-                        <span className={isIncome ? 'amt-pos' : 'amt-neg'}>{isIncome ? '+' : '-'}{fmtMoney(tx.amount)}</span>
-                    </div>
-                )
-            })}
-        </div>
+    const calendarEl = (
+        <ExpenseCalendar
+            refreshKey={`${team?.id}-${calendarKey}`}
+            loadMonth={(from, to) => listTransactions({ from, to, limit: 100 })}
+        />
     )
 
     const reportButtonEl = (
@@ -241,14 +215,13 @@ export default function FinancePage() {
             {/* QR Code Settings - Show for owners */}
             {role === 'owner' && <QRCodeSettings isOwner={role === 'owner'} />}
 
-            {/* Mobile layout — matches mockup M.finance: hero, pills, approvals, transactions */}
+            {/* Mobile layout — matches mockup M.finance: hero, approvals, expense calendar */}
             <div className="md:hidden">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {heroEl}
                     <MonthlyFundChart data={monthlySummary} />
-                    {pillsEl}
                     {approvalQueueEl}
-                    {transactionsListEl}
+                    {calendarEl}
                     {reportButtonEl}
                     {createButtonEl}
                 </div>
@@ -259,9 +232,8 @@ export default function FinancePage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {statCardsEl}
                     <MonthlyFundChart data={monthlySummary} />
-                    {pillsEl}
                     {approvalQueueEl}
-                    {transactionsListEl}
+                    {calendarEl}
                     {reportButtonEl}
                     {createButtonEl}
                 </div>
