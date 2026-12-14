@@ -344,7 +344,7 @@ export class FinanceController {
        GROUP BY ca.user_id, month
        UNION ALL
        SELECT ft.submitted_by AS user_id,
-              TO_CHAR(ft.transaction_date, 'YYYY-MM') AS month,
+              COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) AS month,
               SUM(ft.amount) AS amount
        FROM fund_transactions ft
        WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
@@ -355,6 +355,7 @@ export class FinanceController {
 
     const now = new Date();
     const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+       LEFT JOIN campaigns c ON c.id = ft.campaign_id
     const firstKey = rows.reduce((min, r) => (r.month < min ? r.month : min), nowKey);
 
     const months: string[] = [];
@@ -410,7 +411,7 @@ export class FinanceController {
        FROM fund_transactions ft
        LEFT JOIN campaign_assignments ca ON ca.transaction_id = ft.id
        WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
-         AND TO_CHAR(ft.transaction_date, 'YYYY-MM') = $3
+         AND COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) = $3
          AND (ca.user_id = $2 OR (ft.campaign_id IS NULL AND ft.submitted_by = $2))`,
       bi(teamId),
       bi(user_id),
@@ -424,6 +425,7 @@ export class FinanceController {
         `INSERT INTO fund_transactions
            (team_id, submitted_by, amount, description, transaction_type, status,
             approved_by, approved_at, transaction_date, created_at, updated_at)
+       LEFT JOIN campaigns c ON c.id = ft.campaign_id
          VALUES ($1, $2, $3, $4, 'income', 'approved', $5, NOW(), $6, NOW(), NOW())`,
         bi(teamId),
         bi(user_id),

@@ -462,12 +462,14 @@ const getMemberIncome = async (req, res) => {
 
     const rows = await db('campaign_assignments as ca')
       .join('fund_transactions as ft', 'ft.id', 'ca.transaction_id')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
       .where('ft.team_id', teamId)
       .where('ft.status', 'approved')
       .where('ft.transaction_type', 'income')
       .select(
         'ca.user_id',
-        db.raw(`TO_CHAR(ft.transaction_date, 'YYYY-MM') as month`),
+        // Monthly fund campaigns count toward their fund month, not the approval date
+        db.raw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) as month`),
         db.raw('SUM(ft.amount) as amount')
       )
       .groupBy('ca.user_id', 'month');
@@ -542,10 +544,11 @@ const updateMemberIncome = async (req, res) => {
     // Current total of this member in this month (same rules as the report)
     const current = await db('fund_transactions as ft')
       .leftJoin('campaign_assignments as ca', 'ca.transaction_id', 'ft.id')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
       .where('ft.team_id', teamId)
       .where('ft.status', 'approved')
       .where('ft.transaction_type', 'income')
-      .whereRaw(`TO_CHAR(ft.transaction_date, 'YYYY-MM') = ?`, [month])
+      .whereRaw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) = ?`, [month])
       .where(function () {
         this.where('ca.user_id', user_id).orWhere(function () {
           this.whereNull('ft.campaign_id').where('ft.submitted_by', user_id);
