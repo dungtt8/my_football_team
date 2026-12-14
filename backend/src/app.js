@@ -116,6 +116,7 @@ app.get('/api/finance/approvals/pending', rbacMiddleware(['co_manager', 'owner']
 app.get('/api/finance/balance', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getBalance);
 app.get('/api/finance/monthly-summary', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMonthlySummary);
 app.get('/api/finance/member-income', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMemberIncome);
+app.get('/api/finance/member-income/:userId', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMemberPayments);
 app.put('/api/finance/member-income', rbacMiddleware(['owner']), financeHandler.updateMemberIncome);
 app.get('/api/team/finance/closing-period', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getClosingPeriod);
 

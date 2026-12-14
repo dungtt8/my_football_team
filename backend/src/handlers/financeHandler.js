@@ -522,6 +522,57 @@ const getMemberIncome = async (req, res) => {
 };
 
 /**
+ * Payment history of one member: every approved income with its proof link.
+ * GET /finance/member-income/:userId
+ */
+const getMemberPayments = async (req, res) => {
+  try {
+    const teamId = req.team.id;
+    const { userId } = req.params;
+
+    const member = await db('users as u')
+      .join('team_members as tm', 'tm.user_id', 'u.id')
+      .where({ 'tm.team_id': teamId, 'u.id': userId })
+      .select('u.id', 'u.full_name')
+      .first();
+    if (!member) throw new NotFoundError('Member', userId);
+
+    // Same rules as the report: campaign payments assigned to the member + manual income they submitted
+    const payments = await db('fund_transactions as ft')
+      .leftJoin('campaign_assignments as ca', 'ca.transaction_id', 'ft.id')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
+      .where('ft.team_id', teamId)
+      .where('ft.status', 'approved')
+      .where('ft.transaction_type', 'income')
+      .where(function () {
+        this.where('ca.user_id', userId).orWhere(function () {
+          this.whereNull('ft.campaign_id').where('ft.submitted_by', userId);
+        });
+      })
+      .select(
+        'ft.id',
+        'ft.amount',
+        'ft.description',
+        'ft.transaction_date',
+        'c.name as campaign_name',
+        db.raw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) as month`),
+        db.raw('COALESCE(ca.bill_image_url, ft.bill_image_url) as bill_image_url')
+      )
+      .orderBy('ft.transaction_date', 'desc');
+
+    return res.json({
+      member: { user_id: member.id, full_name: member.full_name },
+      payments: payments.map(p => ({ ...p, amount: parseFloat(p.amount) || 0 }))
+    });
+  } catch (error) {
+    return handleError(error, req, res, {
+      endpoint: '/finance/member-income/:userId',
+      method: 'GET'
+    });
+  }
+};
+
+/**
  * Set a member's income for one month (owner only).
  * Records the difference as an approved income adjustment so the fund balance stays consistent.
  * PUT /finance/member-income  Body: { user_id, month: 'YYYY-MM', amount }
@@ -616,6 +667,7 @@ module.exports = {
   getBalance,
   getMonthlySummary,
   getMemberIncome,
+  getMemberPayments,
   updateMemberIncome,
   getClosingPeriod
 };

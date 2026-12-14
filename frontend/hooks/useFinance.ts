@@ -47,7 +47,23 @@ export interface MemberIncomeReport {
     totals: Record<string, number>
 }
 
+export interface MemberPayment {
+    id: string
+    amount: number
+    description?: string
+    transaction_date: string
+    month: string
+    campaign_name?: string | null
+    bill_image_url?: string | null
+}
+
+export interface MemberPaymentHistory {
+    member: { user_id: string; full_name: string }
+    payments: MemberPayment[]
+}
+
 export interface UseFinanceReturn {
+    getMemberPayments: (userId: string) => Promise<MemberPaymentHistory | null>
     getMemberIncome: () => Promise<MemberIncomeReport | null>
     updateMemberIncome: (userId: string, month: string, amount: number) => Promise<void>
     listTransactions: (params?: Record<string, any>) => Promise<Transaction[]>
@@ -226,6 +242,18 @@ export const useFinance = (): UseFinanceReturn => {
         [request]
     )
 
+    const getMemberPayments = useCallback(
+        async (userId: string) => {
+            try {
+                return await request<MemberPaymentHistory>(`/finance/member-income/${userId}`, 'GET')
+            } catch (err) {
+                console.error('Error fetching member payments:', err)
+                return null
+            }
+        },
+        [request]
+    )
+
     const updateMemberIncome = useCallback(
         async (userId: string, month: string, amount: number) => {
             await request('/finance/member-income', 'PUT', { user_id: userId, month, amount })
@@ -263,6 +291,7 @@ export const useFinance = (): UseFinanceReturn => {
         getMonthlySummary,
         getMemberIncome,
         updateMemberIncome,
+        getMemberPayments,
         getClosingPeriod,
         getPaymentDeadline,
         loading,

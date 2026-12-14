@@ -51,7 +51,7 @@ export default function FinanceReportPage() {
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
             <button className="btn btn-ghost" onClick={() => router.push('/app/finance')} style={{ alignSelf: 'flex-start' }}>← Tài chính</button>
             <div className="sec-title" style={{ fontSize: 22, marginTop: 8 }}>Báo cáo thu theo thành viên</div>
-            <p style={{ color: 'var(--ink-3)', fontSize: 13, margin: '4px 0 16px' }}>Số tiền đã được duyệt, tính theo tháng (đơn vị: đ).{canEdit ? ' Bấm vào ô để sửa.' : ''}</p>
+            <p style={{ color: 'var(--ink-3)', fontSize: 13, margin: '4px 0 16px' }}>Số tiền đã được duyệt, tính theo tháng (đơn vị: đ).{' Bấm tên để xem lịch sử.'}{canEdit ? ' Bấm vào ô để sửa số tiền.' : ''}</p>
 
             {loading ? (
                 <div className="card pad" style={{ textAlign: 'center' }}>Đang tải...</div>
@@ -70,7 +70,8 @@ export default function FinanceReportPage() {
                         <tbody>
                             {report.members.map(mem => (
                                 <tr key={mem.user_id}>
-                                    <td style={{ ...cell, ...stickyCol, textAlign: 'left', fontWeight: 600 }}>{mem.full_name}</td>
+                                    <td onClick={() => router.push(`/app/finance/report/${mem.user_id}`)}
+                                        style={{ ...cell, ...stickyCol, textAlign: 'left', fontWeight: 600, cursor: 'pointer', color: 'var(--brand-600)' }}>{mem.full_name}</td>
                                     {report.months.map(m => (
                                         <td key={m} onClick={() => canEdit && setEditing({ userId: mem.user_id, month: m, value: String(mem.amounts[m] || '') })}
                                             style={{ ...cell, color: mem.amounts[m] ? 'var(--brand-600)' : 'var(--ink-3)', cursor: canEdit ? 'pointer' : 'default' }}>

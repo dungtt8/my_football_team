@@ -265,15 +265,30 @@ export class FinanceController {
        WHERE team_id = $1 AND status = 'approved'`,
       bi(teamId),
     );
-    const totalIncome = toNum(rows[0]?.total_income);
-    const totalExpense = toNum(rows[0]?.total_expense);
-    const balance = totalIncome - totalExpense;
+    const balance = toNum(rows[0]?.total_income) - toNum(rows[0]?.total_expense);
+
+    // "Thu/Chi tháng này" cards are scoped to the current calendar month only,
+    // separate from the all-time balance above.
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+    const monthRows = await this.prisma.raw<any[]>(
+      `SELECT
+         SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END) AS total_income,
+         SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END) AS total_expense
+       FROM fund_transactions
+       WHERE team_id = $1 AND status = 'approved'
+         AND transaction_date >= $2 AND transaction_date < $3`,
+      bi(teamId),
+      monthStart,
+      monthEnd,
+    );
 
     return {
       team_id: teamId,
       total_balance: balance,
-      total_income: totalIncome,
-      total_expense: totalExpense,
+      total_income: toNum(monthRows[0]?.total_income),
+      total_expense: toNum(monthRows[0]?.total_expense),
       currency: 'VND',
     };
   }
@@ -336,15 +351,16 @@ export class FinanceController {
 
     const rows = await this.prisma.raw<any[]>(
       `SELECT ca.user_id,
-              TO_CHAR(ft.transaction_date, 'YYYY-MM') AS month,
+              COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) AS month,
               SUM(ft.amount) AS amount
        FROM campaign_assignments ca
        JOIN fund_transactions ft ON ft.id = ca.transaction_id
+       LEFT JOIN campaigns c ON c.id = ft.campaign_id
        WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
        GROUP BY ca.user_id, month
        UNION ALL
        SELECT ft.submitted_by AS user_id,
-              COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) AS month,
+              TO_CHAR(ft.transaction_date, 'YYYY-MM') AS month,
               SUM(ft.amount) AS amount
        FROM fund_transactions ft
        WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
@@ -355,7 +371,6 @@ export class FinanceController {
 
     const now = new Date();
     const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-       LEFT JOIN campaigns c ON c.id = ft.campaign_id
     const firstKey = rows.reduce((min, r) => (r.month < min ? r.month : min), nowKey);
 
     const months: string[] = [];
@@ -382,6 +397,43 @@ export class FinanceController {
     return { months, members: Array.from(byUser.values()), totals };
   }
 
+  // Payment history of one member with proof links
+  @Get('finance/member-income/:userId')
+  @Roles('member', 'co_manager', 'owner')
+  async getMemberPayments(@CurrentTeam() team: any, @Param('userId') userId: string) {
+    const teamId = team.id;
+
+    const members = await this.prisma.raw<any[]>(
+      `SELECT u.id, u.full_name
+       FROM users u
+       JOIN team_members tm ON tm.user_id = u.id
+       WHERE tm.team_id = $1 AND u.id = $2`,
+      bi(teamId),
+      bi(userId),
+    );
+    if (!members[0]) throw new NotFoundError('Member', userId);
+
+    const payments = await this.prisma.raw<any[]>(
+      `SELECT ft.id, ft.amount, ft.description, ft.transaction_date,
+              c.name AS campaign_name,
+              COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) AS month,
+              COALESCE(ca.bill_image_url, ft.bill_image_url) AS bill_image_url
+       FROM fund_transactions ft
+       LEFT JOIN campaign_assignments ca ON ca.transaction_id = ft.id
+       LEFT JOIN campaigns c ON c.id = ft.campaign_id
+       WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
+         AND (ca.user_id = $2 OR (ft.campaign_id IS NULL AND ft.submitted_by = $2))
+       ORDER BY ft.transaction_date DESC`,
+      bi(teamId),
+      bi(userId),
+    );
+
+    return {
+      member: { user_id: String(members[0].id), full_name: members[0].full_name },
+      payments: payments.map((p) => ({ ...p, id: String(p.id), amount: toNum(p.amount) })),
+    };
+  }
+
   // Set a member's income for one month (owner only); records the difference as an income adjustment
   @Put('finance/member-income')
   @Roles('owner')
@@ -404,12 +456,13 @@ export class FinanceController {
       bi(teamId),
       bi(user_id),
     );
-    if (!member.length) throw new ValidationError('Member not found');
+    if (!member.length) throw new NotFoundError('Member', user_id);
 
     const cur = await this.prisma.raw<any[]>(
       `SELECT COALESCE(SUM(ft.amount), 0) AS total
        FROM fund_transactions ft
        LEFT JOIN campaign_assignments ca ON ca.transaction_id = ft.id
+       LEFT JOIN campaigns c ON c.id = ft.campaign_id
        WHERE ft.team_id = $1 AND ft.status = 'approved' AND ft.transaction_type = 'income'
          AND COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) = $3
          AND (ca.user_id = $2 OR (ft.campaign_id IS NULL AND ft.submitted_by = $2))`,
@@ -425,7 +478,6 @@ export class FinanceController {
         `INSERT INTO fund_transactions
            (team_id, submitted_by, amount, description, transaction_type, status,
             approved_by, approved_at, transaction_date, created_at, updated_at)
-       LEFT JOIN campaigns c ON c.id = ft.campaign_id
          VALUES ($1, $2, $3, $4, 'income', 'approved', $5, NOW(), $6, NOW(), NOW())`,
         bi(teamId),
         bi(user_id),
