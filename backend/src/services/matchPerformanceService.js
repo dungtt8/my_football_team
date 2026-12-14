@@ -68,9 +68,6 @@ async function submitOwnPerformance(sessionId, userId, teamId, { goals, assists 
         .where({ session_id: sessionId, user_id: userId })
         .first();
 
-    if (existing && existing.status === 'approved')
-        throw new ValidationError('This entry is already approved — ask a manager to edit it');
-
     const now = new Date();
     if (existing) {
         await db('match_performances')

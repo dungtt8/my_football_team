@@ -365,6 +365,7 @@ const getSettings = async (req, res) => {
             },
             fund: {
                 team_fund_amount: team.team_fund_amount != null ? Number(team.team_fund_amount) : null,
+                pitch_fee_amount: team.pitch_fee_amount != null ? Number(team.pitch_fee_amount) : null,
                 bank_account_number: team.bank_account_number,
                 bank_name: team.bank_name,
                 qr_code_url: team.fund_qr_code_url,
@@ -653,6 +654,17 @@ const updateSettings = async (req, res) => {
                     updates.team_fund_amount = amount;
                 }
             }
+            if (fund.pitch_fee_amount !== undefined) {
+                if (fund.pitch_fee_amount === null || fund.pitch_fee_amount === '') {
+                    updates.pitch_fee_amount = null;
+                } else {
+                    const fee = Number(fund.pitch_fee_amount);
+                    if (isNaN(fee) || fee < 0) {
+                        throw new ValidationError('Pitch fee must be a non-negative number');
+                    }
+                    updates.pitch_fee_amount = fee;
+                }
+            }
             if (fund.bank_account_number !== undefined) {
                 if (fund.bank_account_number && typeof fund.bank_account_number === 'string') {
                     const accountNumber = fund.bank_account_number.trim();
@@ -716,6 +728,7 @@ const updateSettings = async (req, res) => {
             },
             fund: {
                 team_fund_amount: updatedTeam.team_fund_amount != null ? Number(updatedTeam.team_fund_amount) : null,
+                pitch_fee_amount: updatedTeam.pitch_fee_amount != null ? Number(updatedTeam.pitch_fee_amount) : null,
                 bank_account_number: updatedTeam.bank_account_number,
                 bank_name: updatedTeam.bank_name,
                 qr_code_url: updatedTeam.fund_qr_code_url,

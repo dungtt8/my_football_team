@@ -36,13 +36,12 @@ interface MatchPerformancePanelProps {
     myCheckinResponse: 'yes' | 'no' | null | undefined
     homeScore: number | null
     awayScore: number | null
-    sessionActive: boolean
     onResultUpdated: (updates: { home_score: number; away_score: number }) => void
 }
 
 export default function MatchPerformancePanel({
     sessionId, isManager, currentUserId, myCheckinResponse,
-    homeScore, awayScore, sessionActive, onResultUpdated,
+    homeScore, awayScore, onResultUpdated,
 }: MatchPerformancePanelProps) {
     const { getMatchPerformances, submitMyPerformance, reviewPerformance, setMatchResult } = useAttendance()
     const { toast } = useToast()
@@ -70,7 +69,6 @@ export default function MatchPerformancePanel({
     useEffect(() => { load() }, [load])
 
     const myEntry = performances.find(p => p.user_id === currentUserId)
-    const myEntryLocked = myEntry?.status === 'approved'
 
     const handleSubmitMine = async () => {
         setIsSubmittingMine(true)
@@ -130,7 +128,7 @@ export default function MatchPerformancePanel({
                 ) : (
                     <p style={{ fontSize: '14px', color: G.t3, margin: 0 }}>Chưa cập nhật kết quả</p>
                 )}
-                {isManager && sessionActive && (
+                {isManager && (
                     showResultForm ? (
                         <div style={{ marginTop: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
                             <div style={{ display: 'flex', gap: '10px', alignItems: 'center' }}>
@@ -171,15 +169,15 @@ export default function MatchPerformancePanel({
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', marginBottom: '10px' }}>
                             <div style={{ flex: 1 }}>
                                 <label style={{ fontSize: '11px', color: G.t3, display: 'block', marginBottom: '4px' }}>Bàn thắng</label>
-                                <input type="number" min={0} value={myGoals} disabled={myEntryLocked}
+                                <input type="number" min={0} value={myGoals}
                                     onChange={e => setMyGoals(e.target.value)}
-                                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box', opacity: myEntryLocked ? 0.6 : 1 }} />
+                                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box' }} />
                             </div>
                             <div style={{ flex: 1 }}>
                                 <label style={{ fontSize: '11px', color: G.t3, display: 'block', marginBottom: '4px' }}>Kiến tạo</label>
-                                <input type="number" min={0} value={myAssists} disabled={myEntryLocked}
+                                <input type="number" min={0} value={myAssists}
                                     onChange={e => setMyAssists(e.target.value)}
-                                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box', opacity: myEntryLocked ? 0.6 : 1 }} />
+                                    style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box' }} />
                             </div>
                             {myEntry && (
                                 <span style={{
@@ -189,7 +187,7 @@ export default function MatchPerformancePanel({
                                 }}>{STATUS_LABEL[myEntry.status]}</span>
                             )}
                         </div>
-                        {!myEntryLocked && (
+                        {(
                             <button onClick={handleSubmitMine} disabled={isSubmittingMine} style={{
                                 width: '100%', padding: '10px', borderRadius: '10px', border: 'none', cursor: 'pointer',
                                 background: G.accent, color: '#fff', fontWeight: 700, fontSize: '13px', opacity: isSubmittingMine ? 0.6 : 1,

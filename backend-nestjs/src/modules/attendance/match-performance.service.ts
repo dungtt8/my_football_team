@@ -82,10 +82,6 @@ export class MatchPerformanceService {
         bi(userId),
       )
     )[0];
-    if (existing && existing.status === 'approved') {
-      throw new ValidationError('This entry is already approved — ask a manager to edit it');
-    }
-
     const now = new Date();
     if (existing) {
       const rows = await this.prisma.raw<any[]>(

@@ -13,6 +13,21 @@ import logger from '../../common/utils/logger';
 const UTC = { timeZone: 'UTC' };
 
 /**
+ * Retries an idempotent job with exponential backoff (mirrors Inngest's
+ * retryOptions). Only use for jobs that are safe to re-run.
+ */
+async function withRetry<T>(fn: () => Promise<T>, maxRetries = 2, delayMs = 10000): Promise<T> {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await fn();
+    } catch (error) {
+      if (attempt >= maxRetries) throw error;
+      await new Promise((resolve) => setTimeout(resolve, delayMs * 2 ** attempt));
+    }
+  }
+}
+
+/**
  * Replaces the Inngest scheduled functions (backend/src/inngest/events.js +
  * handlers/monthlyReminder.js) with in-process @nestjs/schedule cron jobs.
  * All schedules are expressed in UTC (matching the original Inngest crons).
@@ -56,7 +71,7 @@ export class TasksService {
   async autoCreateSessions(): Promise<void> {
     logger.info('[cron] attendance.auto-create-sessions started');
     try {
-      const result = await this.sessionScheduling.processAutoSessions();
+      const result = await withRetry(() => this.sessionScheduling.processAutoSessions());
       logger.info('[cron] attendance.auto-create-sessions completed', { result });
     } catch (error: any) {
       logger.error('[cron] attendance.auto-create-sessions failed', {
@@ -94,8 +109,23 @@ export class TasksService {
     }
   }
 
-  // ── members.birthday-notifications — daily 01:00 UTC (08:00 Vietnam) ────────
-  @Cron('0 1 * * *', UTC)
+  // ── attendance.post-match-performance — every 5 minutes ────────────────────
+  @Cron('*/5 * * * *', UTC)
+  async postMatchPerformance(): Promise<void> {
+    try {
+      const result = await this.notification.sendPostMatchPerformanceReminders();
+      if (result.sessions > 0) {
+        logger.info('[cron] attendance.post-match-performance completed', { result });
+      }
+    } catch (error: any) {
+      logger.error('[cron] attendance.post-match-performance failed', {
+        error: error.message,
+      });
+    }
+  }
+
+  // ── members.birthday-notifications — daily 17:00 UTC (00:00 Vietnam) ────────
+  @Cron('0 17 * * *', UTC)
   async birthdayNotifications(): Promise<void> {
     try {
       const result = await this.notification.sendBirthdayNotifications();
@@ -112,7 +142,7 @@ export class TasksService {
   async financePaymentDeadlineCheck(): Promise<void> {
     logger.info('[cron] finance.payment-deadline-check started');
     try {
-      await this.financeClosing.checkAndNotifyPaymentDeadline();
+      await withRetry(() => this.financeClosing.checkAndNotifyPaymentDeadline());
       logger.info('[cron] finance.payment-deadline-check completed');
     } catch (error: any) {
       logger.error('[cron] finance.payment-deadline-check failed', {
