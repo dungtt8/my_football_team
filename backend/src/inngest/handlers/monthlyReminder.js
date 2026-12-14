@@ -1,3 +1,4 @@
+const { fundAssignmentFor } = require('../../utils/fundEligibility');
 const db = require('../../config/database');
 const gamificationService = require('../../services/gamificationService');
 const notificationService = require('../../services/notificationService');
@@ -271,16 +272,22 @@ const autoCreateTeamFundLogic = async ({ step }) => {
         const members = await trx('team_members')
           .where('team_id', team.id)
           .where('status', 'active')
-          .select('user_id');
+          .select('user_id', 'created_at');
 
-        if (members.length > 0) {
-          const assignments = members.map(m => ({
+        // Join-date rule: skip earlier months, exempt late joiners of this month
+        const assignments = [];
+        for (const m of members) {
+          const rule = fundAssignmentFor(m.created_at, { campaign_type: 'team_fund', fund_month: currentMonth });
+          if (!rule) continue;
+          assignments.push({
             campaign_id: insertedCampaignId,
             user_id: m.user_id,
-            status: 'pending_confirmation',
+            ...rule,
             created_at: new Date(),
             updated_at: new Date()
-          }));
+          });
+        }
+        if (assignments.length > 0) {
           await trx('campaign_assignments').insert(assignments);
         }
 

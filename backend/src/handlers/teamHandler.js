@@ -1,3 +1,4 @@
+const { fundAssignmentFor } = require('../utils/fundEligibility');
 const db = require('../config/database');
 const { parseBirthDate, formatBirthDate } = require('../utils/birthDate');
 const bcrypt = require('bcryptjs');
@@ -158,16 +159,22 @@ const joinTeam = async (req, res) => {
         // Backfill assignments for campaigns created before this member joined —
         // campaign_assignments is otherwise only populated at campaign creation time,
         // so a member who joins later would never see (or be reminded about) them.
-        const activeCampaigns = await db('campaigns').where({ team_id: team.id, status: 'active' }).select('id');
-        if (activeCampaigns.length > 0) {
+        // Monthly team funds follow the join-date rule (see fundEligibility).
+        const joinedAt = existing?.created_at || new Date();
+        const activeCampaigns = await db('campaigns').where({ team_id: team.id, status: 'active' }).select('id', 'campaign_type', 'fund_month');
+        const backfill = activeCampaigns.flatMap(c => {
+            const rule = fundAssignmentFor(joinedAt, c);
+            return rule ? [{
+                campaign_id: c.id,
+                user_id: userId,
+                ...rule,
+                created_at: new Date(),
+                updated_at: new Date(),
+            }] : [];
+        });
+        if (backfill.length > 0) {
             await db('campaign_assignments')
-                .insert(activeCampaigns.map(c => ({
-                    campaign_id: c.id,
-                    user_id: userId,
-                    status: 'pending_confirmation',
-                    created_at: new Date(),
-                    updated_at: new Date(),
-                })))
+                .insert(backfill)
                 .onConflict(['campaign_id', 'user_id'])
                 .ignore();
         }

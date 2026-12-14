@@ -1,3 +1,4 @@
+const { fundAssignmentFor } = require('../utils/fundEligibility');
 const db = require('../config/database');
 const approvalService = require('../services/approvalService');
 const notificationService = require('../services/notificationService');
@@ -827,18 +828,24 @@ const syncAssignments = async (req, res) => {
       .where('team_id', teamId)
       .where('status', 'active')
       .whereIn('user_id', user_ids)
-      .select('user_id');
+      .select('user_id', 'created_at');
+
+    // Monthly team funds follow the join-date rule (see fundEligibility)
+    const rows = members.flatMap(m => {
+      const rule = fundAssignmentFor(m.created_at, campaign);
+      return rule ? [{
+        campaign_id: id,
+        user_id: m.user_id,
+        ...rule,
+        created_at: new Date(),
+        updated_at: new Date()
+      }] : [];
+    });
 
     let added = 0;
-    if (members.length > 0) {
+    if (rows.length > 0) {
       const inserted = await db('campaign_assignments')
-        .insert(members.map(m => ({
-          campaign_id: id,
-          user_id: m.user_id,
-          status: 'pending_confirmation',
-          created_at: new Date(),
-          updated_at: new Date()
-        })))
+        .insert(rows)
         .onConflict(['campaign_id', 'user_id'])
         .ignore()
         .returning('id');

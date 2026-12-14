@@ -7,7 +7,7 @@ import { SessionSchedulingService } from '../attendance/session-scheduling.servi
 import { FinanceClosingService } from '../finance/finance-closing.service';
 import { NotificationService } from '../notification/notification.service';
 import { TeamUsersService } from '../../common/services/team-users.service';
-import { bi } from '../../common/utils/helpers';
+import { bi, fundAssignmentFor } from '../../common/utils/helpers';
 import logger from '../../common/utils/logger';
 
 const UTC = { timeZone: 'UTC' };
@@ -339,18 +339,26 @@ export class TasksService {
             });
             const members = await tx.team_members.findMany({
               where: { team_id: team.id, status: 'active' },
-              select: { user_id: true },
+              select: { user_id: true, created_at: true },
             });
-            if (members.length > 0) {
-              await tx.campaign_assignments.createMany({
-                data: members.map((m: any) => ({
-                  campaign_id: insertedCampaign.id,
-                  user_id: m.user_id,
-                  status: 'pending_confirmation',
-                  created_at: new Date(),
-                  updated_at: new Date(),
-                })),
+            // Join-date rule: skip earlier months, exempt late joiners of this month
+            const rows = members.flatMap((m: any) => {
+              const rule = fundAssignmentFor(m.created_at, {
+                campaign_type: 'team_fund',
+                fund_month: currentMonth,
               });
+              return rule
+                ? [{
+                    campaign_id: insertedCampaign.id,
+                    user_id: m.user_id,
+                    ...rule,
+                    created_at: new Date(),
+                    updated_at: new Date(),
+                  }]
+                : [];
+            });
+            if (rows.length > 0) {
+              await tx.campaign_assignments.createMany({ data: rows });
             }
             return { campaignId: insertedCampaign.id, activeMembers: members };
           },

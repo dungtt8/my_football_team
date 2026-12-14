@@ -33,7 +33,7 @@ import {
   DAYS_OF_WEEK,
   daysUntil,
 } from '../attendance/session-scheduling.service';
-import { bi } from '../../common/utils/helpers';
+import { bi, fundAssignmentFor } from '../../common/utils/helpers';
 import logger from '../../common/utils/logger';
 
 const VALID_ROLES = ['member', 'co_manager', 'owner'];
@@ -266,17 +266,25 @@ export class TeamController {
     // so a member who joins later would never see (or be reminded about) them.
     const activeCampaigns = await this.prisma.campaigns.findMany({
       where: { team_id: team.id, status: 'active' },
-      select: { id: true },
+      select: { id: true, campaign_type: true, fund_month: true },
     });
-    if (activeCampaigns.length > 0) {
+    // Monthly team funds follow the join-date rule (see fundAssignmentFor)
+    const joinedAt = existing?.created_at || new Date();
+    const backfill = activeCampaigns.flatMap((c: any) => {
+      const rule = fundAssignmentFor(joinedAt, c);
+      return rule
+        ? [{
+            campaign_id: c.id,
+            user_id: bi(userId),
+            ...rule,
+            created_at: new Date(),
+            updated_at: new Date(),
+          }]
+        : [];
+    });
+    if (backfill.length > 0) {
       await this.prisma.campaign_assignments.createMany({
-        data: activeCampaigns.map((c: any) => ({
-          campaign_id: c.id,
-          user_id: bi(userId),
-          status: 'pending_confirmation',
-          created_at: new Date(),
-          updated_at: new Date(),
-        })),
+        data: backfill,
         skipDuplicates: true,
       });
     }

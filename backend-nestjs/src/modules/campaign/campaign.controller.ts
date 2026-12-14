@@ -22,7 +22,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../common/errors/business-errors';
-import { bi, toNum } from '../../common/utils/helpers';
+import { bi, toNum, fundAssignmentFor } from '../../common/utils/helpers';
 import { imageMulterOptions } from '../../common/upload/multer-options';
 import logger from '../../common/utils/logger';
 
@@ -640,7 +640,9 @@ export class CampaignController {
       campaign_name: campaign.name,
       total_members: assignments.length,
       amount_per_member: campaign.amount_per_member,
-      expected_total: assignments.length * amountPerMember,
+      // Exempt/rejected members don't owe money, so exclude them from the expected total.
+      expected_total:
+        (assignments.length - statusCounts.exempt - statusCounts.rejected) * amountPerMember,
       approved_total: totalApprovedAmount,
       status_breakdown: statusCounts,
       approval_rate:
@@ -753,20 +755,28 @@ export class CampaignController {
         status: 'active',
         user_id: { in: userIds.map((u: any) => bi(u)) },
       },
-      select: { user_id: true },
+      select: { user_id: true, created_at: true },
+    });
+
+    // Monthly team funds follow the join-date rule (see fundAssignmentFor)
+    const now = new Date();
+    const rows = members.flatMap((m: any) => {
+      const rule = fundAssignmentFor(m.created_at, campaign);
+      return rule
+        ? [{
+            campaign_id: bi(id),
+            user_id: m.user_id,
+            ...rule,
+            created_at: now,
+            updated_at: now,
+          }]
+        : [];
     });
 
     let added = 0;
-    if (members.length > 0) {
-      const now = new Date();
+    if (rows.length > 0) {
       const result = await this.prisma.campaign_assignments.createMany({
-        data: members.map((m: any) => ({
-          campaign_id: bi(id),
-          user_id: m.user_id,
-          status: 'pending_confirmation',
-          created_at: now,
-          updated_at: now,
-        })),
+        data: rows,
         skipDuplicates: true,
       });
       added = result.count;
