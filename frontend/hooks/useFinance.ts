@@ -62,7 +62,14 @@ export interface MemberPaymentHistory {
     payments: MemberPayment[]
 }
 
+export interface CalendarNote {
+    note_date: string // 'YYYY-MM-DD'
+    content: string
+}
+
 export interface UseFinanceReturn {
+    listCalendarNotes: (from: string, to: string) => Promise<CalendarNote[]>
+    setCalendarNote: (date: string, content: string) => Promise<void>
     getMemberPayments: (userId: string) => Promise<MemberPaymentHistory | null>
     getMemberIncome: () => Promise<MemberIncomeReport | null>
     updateMemberIncome: (userId: string, month: string, amount: number) => Promise<void>
@@ -261,6 +268,27 @@ export const useFinance = (): UseFinanceReturn => {
         [request]
     )
 
+    const listCalendarNotes = useCallback(
+        async (from: string, to: string) => {
+            try {
+                const res = await request<{ data: CalendarNote[] }>(`/finance/calendar-notes?from=${from}&to=${to}`, 'GET')
+                return res?.data || []
+            } catch (err) {
+                console.error('Error fetching calendar notes:', err)
+                return []
+            }
+        },
+        [request]
+    )
+
+    // Empty content clears the note
+    const setCalendarNote = useCallback(
+        async (date: string, content: string) => {
+            await request('/finance/calendar-notes', 'PUT', { date, content })
+        },
+        [request]
+    )
+
     const getClosingPeriod = useCallback(
         async () => {
             try {
@@ -281,6 +309,8 @@ export const useFinance = (): UseFinanceReturn => {
     const getPaymentDeadline = getClosingPeriod
 
     return {
+        listCalendarNotes,
+        setCalendarNote,
         listTransactions,
         getTransactionDetail,
         submitTransaction,

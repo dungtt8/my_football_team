@@ -661,7 +661,61 @@ const getClosingPeriod = async (req, res) => {
   }
 };
 
+/**
+ * List calendar notes in a date range (from inclusive, to exclusive; YYYY-MM-DD)
+ * GET /finance/calendar-notes?from=2026-12-01&to=2027-01-01
+ */
+const listCalendarNotes = async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    if (!re.test(from || '') || !re.test(to || '')) {
+      throw new ValidationError('from and to (YYYY-MM-DD) are required');
+    }
+    const rows = await db('calendar_notes')
+      .where('team_id', req.team.id)
+      .where('note_date', '>=', from)
+      .where('note_date', '<', to)
+      .select(db.raw("to_char(note_date, 'YYYY-MM-DD') as note_date"), 'content');
+    return res.json({ data: rows });
+  } catch (error) {
+    return handleError(error, req, res, { endpoint: '/finance/calendar-notes', method: 'GET' });
+  }
+};
+
+/**
+ * Set (or clear when content is empty) the note of one day
+ * PUT /finance/calendar-notes  Body: { date: 'YYYY-MM-DD', content }
+ */
+const setCalendarNote = async (req, res) => {
+  try {
+    const teamId = req.team.id;
+    const { date } = req.body;
+    const content = String(req.body.content || '').trim().slice(0, 200);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+      throw new ValidationError('date (YYYY-MM-DD) is required');
+    }
+
+    if (!content) {
+      await db('calendar_notes').where({ team_id: teamId, note_date: date }).del();
+    } else {
+      await db.raw(
+        `INSERT INTO calendar_notes (team_id, note_date, content, created_by)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (team_id, note_date)
+         DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
+        [teamId, date, content, req.user.id]
+      );
+    }
+    return res.json({ date, content });
+  } catch (error) {
+    return handleError(error, req, res, { endpoint: '/finance/calendar-notes', method: 'PUT' });
+  }
+};
+
 module.exports = {
+  listCalendarNotes,
+  setCalendarNote,
   submitTransaction,
   listTransactions,
   getTransaction,

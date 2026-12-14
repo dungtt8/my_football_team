@@ -496,6 +496,60 @@ export class FinanceController {
     return { user_id, month, amount };
   }
 
+  // List calendar notes in a date range (from inclusive, to exclusive; YYYY-MM-DD)
+  @Get('finance/calendar-notes')
+  @Roles('member', 'co_manager', 'owner')
+  async listCalendarNotes(@Query() query: any, @CurrentTeam() team: any) {
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    if (!re.test(query.from || '') || !re.test(query.to || '')) {
+      throw new ValidationError('from and to (YYYY-MM-DD) are required');
+    }
+    const rows = await this.prisma.raw<any[]>(
+      `SELECT to_char(note_date, 'YYYY-MM-DD') AS note_date, content
+       FROM calendar_notes
+       WHERE team_id = $1 AND note_date >= $2::date AND note_date < $3::date`,
+      bi(team.id),
+      query.from,
+      query.to,
+    );
+    return { data: rows };
+  }
+
+  // Set (or clear when content is empty) the note of one day
+  @Put('finance/calendar-notes')
+  @Roles('co_manager', 'owner')
+  async setCalendarNote(
+    @Body() body: { date: string; content?: string },
+    @CurrentTeam() team: any,
+    @CurrentUser() user: any,
+  ) {
+    const { date } = body;
+    const content = String(body.content || '').trim().slice(0, 200);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+      throw new ValidationError('date (YYYY-MM-DD) is required');
+    }
+
+    if (!content) {
+      await this.prisma.exec(
+        `DELETE FROM calendar_notes WHERE team_id = $1 AND note_date = $2::date`,
+        bi(team.id),
+        date,
+      );
+    } else {
+      await this.prisma.exec(
+        `INSERT INTO calendar_notes (team_id, note_date, content, created_by)
+         VALUES ($1, $2::date, $3, $4)
+         ON CONFLICT (team_id, note_date)
+         DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
+        bi(team.id),
+        date,
+        content,
+        bi(user.id),
+      );
+    }
+    return { date, content };
+  }
+
   @Get('team/finance/closing-period')
   @Roles('member', 'co_manager', 'owner')
   async getClosingPeriod(@CurrentUser() user: any) {

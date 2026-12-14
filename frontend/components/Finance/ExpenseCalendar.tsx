@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Transaction } from '@/hooks/useFinance'
+import { Transaction, CalendarNote } from '@/hooks/useFinance'
 
 interface Props {
     // Loads transactions of a month; from inclusive, to exclusive (ISO strings)
@@ -11,6 +11,9 @@ interface Props {
     refreshKey?: unknown
     // Open the create-expense form for the given day (YYYY-MM-DD)
     onCreate?: (date: string) => void
+    // Day notes (e.g. day off); editing is only offered when saveNote is given
+    loadNotes?: (from: string, to: string) => Promise<CalendarNote[]>
+    saveNote?: (date: string, content: string) => Promise<void>
 }
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -23,13 +26,16 @@ const fmtShort = (n: number) =>
 const pad = (n: number) => String(n).padStart(2, '0')
 const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
-export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate }: Props) {
+export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate, loadNotes, saveNote }: Props) {
     const router = useRouter()
     const today = new Date()
     const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
     const [selected, setSelected] = useState<string>(dayKey(today))
     const [txs, setTxs] = useState<Transaction[]>([])
     const [loading, setLoading] = useState(false)
+    const [notes, setNotes] = useState<Record<string, string>>({})
+    const [noteDraft, setNoteDraft] = useState('')
+    const [savingNote, setSavingNote] = useState(false)
 
     useEffect(() => {
         let cancelled = false
@@ -41,9 +47,37 @@ export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate }: Pro
             .then(list => { if (!cancelled) setTxs(list) })
             .catch(() => { if (!cancelled) setTxs([]) })
             .finally(() => { if (!cancelled) setLoading(false) })
+        if (loadNotes) {
+            const pm = (n: number) => String(n).padStart(2, '0')
+            const y = cursor.getFullYear(), m = cursor.getMonth()
+            const ny = m === 11 ? y + 1 : y, nm = (m + 1) % 12
+            loadNotes(`${y}-${pm(m + 1)}-01`, `${ny}-${pm(nm + 1)}-01`)
+                .then(list => { if (!cancelled) setNotes(Object.fromEntries(list.map(n => [n.note_date, n.content]))) })
+                .catch(() => { if (!cancelled) setNotes({}) })
+        }
         return () => { cancelled = true }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [cursor, refreshKey])
+
+    // Keep the note input in sync with the selected day
+    useEffect(() => { setNoteDraft(notes[selected] || '') }, [selected, notes])
+
+    const handleSaveNote = async () => {
+        if (!saveNote || savingNote) return
+        setSavingNote(true)
+        try {
+            const content = noteDraft.trim()
+            await saveNote(selected, content)
+            setNotes(prev => {
+                const next = { ...prev }
+                if (content) next[selected] = content
+                else delete next[selected]
+                return next
+            })
+        } finally {
+            setSavingNote(false)
+        }
+    }
 
     // Group expenses (not rejected) by the picked day (UTC date part of transaction_date)
     const byDay = useMemo(() => {
@@ -103,6 +137,7 @@ export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate }: Pro
                         const list = byDay[k] || []
                         const total = list.reduce((s, t) => s + Number(t.amount || 0), 0)
                         const isSel = k === selected
+                        const note = notes[k]
                         return (
                             <div
                                 key={k}
@@ -115,6 +150,11 @@ export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate }: Pro
                                 }}
                             >
                                 <div style={{ fontSize: 13, fontWeight: k === todayKey ? 800 : 600 }}>{day}</div>
+                                {note && (
+                                    <div title={note} style={{ fontSize: 9, fontWeight: 600, color: 'var(--brand-600)', lineHeight: 1.2, padding: '0 2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                        📌 {note}
+                                    </div>
+                                )}
                                 {list.length > 0 && (
                                     <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger)', marginTop: 2, lineHeight: 1.2 }}>
                                         -{fmtShort(total)}
@@ -136,6 +176,24 @@ export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate }: Pro
                     <button className="pill on" onClick={() => onCreate(selected)}>+ Thêm khoản chi</button>
                 )}
             </div>
+            {/* Note of the selected day */}
+            {saveNote ? (
+                <div style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
+                    <input
+                        value={noteDraft}
+                        maxLength={200}
+                        onChange={e => setNoteDraft(e.target.value)}
+                        onKeyDown={e => { if (e.key === 'Enter') handleSaveNote() }}
+                        placeholder="Ghi chú ngày này (vd: Nghỉ lễ, không đá)"
+                        style={{ flex: 1, minWidth: 0, padding: '9px 12px', borderRadius: 10, border: '1px solid var(--line)', background: 'var(--surface)', fontSize: 13, outline: 'none' }}
+                    />
+                    <button className="pill on" disabled={savingNote || noteDraft.trim() === (notes[selected] || '')} onClick={handleSaveNote}>
+                        {savingNote ? '...' : 'Lưu'}
+                    </button>
+                </div>
+            ) : notes[selected] ? (
+                <div className="card pad" style={{ marginBottom: 8, fontSize: 13 }}>📌 {notes[selected]}</div>
+            ) : null}
             {selectedList.length === 0 ? (
                 <div className="card pad" style={{ textAlign: 'center', color: 'var(--ink-3)', fontSize: 13 }}>Không có khoản chi</div>
             ) : (

@@ -22,7 +22,7 @@ export default function FinancePage() {
     const router = useRouter()
     const { user, team, role, isLoading: authLoading } = useAuth()
     const { toast } = useToast()
-    const { listTransactions, getFinanceBalance, getMonthlySummary, getPendingApprovals, approveTransaction, rejectTransaction, submitTransaction } = useFinance()
+    const { listCalendarNotes, setCalendarNote, listTransactions, getFinanceBalance, getMonthlySummary, getPendingApprovals, approveTransaction, rejectTransaction, submitTransaction } = useFinance()
     const isManager = role === 'manager' || role === 'co_manager' || role === 'owner'
 
     const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -184,6 +184,8 @@ export default function FinancePage() {
         <ExpenseCalendar
             refreshKey={`${team?.id}-${calendarKey}`}
             loadMonth={(from, to) => listTransactions({ from, to, limit: 100 })}
+            loadNotes={listCalendarNotes}
+            saveNote={isManager ? setCalendarNote : undefined}
             onCreate={date => { setFormDate(date); setShowForm(true) }}
         />
     )

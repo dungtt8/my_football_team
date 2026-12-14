@@ -118,6 +118,8 @@ app.get('/api/finance/monthly-summary', rbacMiddleware(['member', 'co_manager', 
 app.get('/api/finance/member-income', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMemberIncome);
 app.get('/api/finance/member-income/:userId', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMemberPayments);
 app.put('/api/finance/member-income', rbacMiddleware(['owner']), financeHandler.updateMemberIncome);
+app.get('/api/finance/calendar-notes', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.listCalendarNotes);
+app.put('/api/finance/calendar-notes', rbacMiddleware(['co_manager', 'owner']), financeHandler.setCalendarNote);
 app.get('/api/team/finance/closing-period', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getClosingPeriod);
 
 // Campaign routes

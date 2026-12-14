@@ -285,6 +285,20 @@ model match_performances {
   @@map("match_performances")
 }
 
+// migration 019
+model calendar_notes {
+  id         BigInt    @id @default(autoincrement())
+  team_id    BigInt
+  note_date  DateTime  @db.Date
+  content    String    @db.VarChar(200)
+  created_by BigInt?
+  created_at DateTime? @default(now())
+  updated_at DateTime? @default(now())
+
+  @@unique([team_id, note_date])
+  @@map("calendar_notes")
+}
+
 // migration 016
 model password_reset_code {
   id          BigInt    @id @default(autoincrement())
