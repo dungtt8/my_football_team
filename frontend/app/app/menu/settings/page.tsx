@@ -44,6 +44,13 @@ export default function SettingsPage() {
         setFullName((user as any)?.full_name || user?.name || '')
         setPhone((user as any)?.phone || '')
         setBirthDate(user?.birth_date || '')
+        // Jersey number lives on team_members, so read it from the member list
+        apiRequest<{ data: { id: number | string; jersey_number?: number | null }[] }>('/team/members')
+            .then((res) => {
+                const me = res?.data?.find((m) => String(m.id) === String(user.id))
+                setJerseyNumber(me?.jersey_number ? String(me.jersey_number) : '')
+            })
+            .catch(() => {})
     }, [user, authLoading])
 
     const handleProfileFieldSave = async (field: string, value: string) => {

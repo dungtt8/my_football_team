@@ -22,6 +22,7 @@ export interface TeamMember {
     status: string
     created_at: string
     last_login_at?: string
+    jersey_number?: number | null
 }
 
 export const useTeam = () => {

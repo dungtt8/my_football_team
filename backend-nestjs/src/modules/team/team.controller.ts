@@ -381,7 +381,7 @@ export class TeamController {
     const teamId = user.team_id;
     const members = await this.prisma.raw<any[]>(
       `SELECT u.id, u.full_name, u.email, u.phone, tm.role, tm.status,
-              tm.created_at, u.last_login_at
+              tm.created_at, tm.jersey_number, u.last_login_at
        FROM team_members tm
        JOIN users u ON u.id = tm.user_id
        WHERE tm.team_id = $1 AND tm.status = 'active'

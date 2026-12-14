@@ -262,6 +262,7 @@ const listMembers = async (req, res) => {
                 'tm.role',
                 'tm.status',
                 'tm.created_at',
+                'tm.jersey_number',
                 'u.last_login_at'
             )
             .orderByRaw(`CASE tm.role WHEN 'owner' THEN 0 WHEN 'co_manager' THEN 1 ELSE 2 END`)
