@@ -31,6 +31,7 @@ export default function FinancePage() {
     const [monthlySummary, setMonthlySummary] = useState<MonthlyFinanceSummary[]>([])
     const [isLoading, setIsLoading] = useState(false)
     const [showForm, setShowForm] = useState(false)
+    const [formDate, setFormDate] = useState<string | undefined>(undefined)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null)
     const [rejectReason, setRejectReason] = useState('')
@@ -183,6 +184,7 @@ export default function FinancePage() {
         <ExpenseCalendar
             refreshKey={`${team?.id}-${calendarKey}`}
             loadMonth={(from, to) => listTransactions({ from, to, limit: 100 })}
+            onCreate={date => { setFormDate(date); setShowForm(true) }}
         />
     )
 
@@ -191,7 +193,7 @@ export default function FinancePage() {
     )
 
     const createButtonEl = (
-        <button className="btn btn-ghost btn-block" onClick={() => setShowForm(true)}>+ Báo cáo khoản chi</button>
+        <button className="btn btn-ghost btn-block" onClick={() => { setFormDate(undefined); setShowForm(true) }}>+ Báo cáo khoản chi</button>
     )
 
     return (
@@ -259,7 +261,7 @@ export default function FinancePage() {
                         </div>
                         {/* Scrollable content */}
                         <div style={{ overflowY: 'auto', flex: 1, padding: '0 20px 32px' }}>
-                            <TransactionForm onSubmit={handleSubmit} isLoading={isSubmitting} onCancel={() => setShowForm(false)} />
+                            <TransactionForm initialDate={formDate} onSubmit={handleSubmit} isLoading={isSubmitting} onCancel={() => setShowForm(false)} />
                         </div>
                     </div>
                 </div>

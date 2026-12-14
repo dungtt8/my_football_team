@@ -9,6 +9,8 @@ interface Props {
     loadMonth: (from: string, to: string) => Promise<Transaction[]>
     // Change this value to force a reload (e.g. after submitting a new expense)
     refreshKey?: unknown
+    // Open the create-expense form for the given day (YYYY-MM-DD)
+    onCreate?: (date: string) => void
 }
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -21,7 +23,7 @@ const fmtShort = (n: number) =>
 const pad = (n: number) => String(n).padStart(2, '0')
 const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 
-export default function ExpenseCalendar({ loadMonth, refreshKey }: Props) {
+export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate }: Props) {
     const router = useRouter()
     const today = new Date()
     const [cursor, setCursor] = useState(new Date(today.getFullYear(), today.getMonth(), 1))
@@ -126,8 +128,13 @@ export default function ExpenseCalendar({ loadMonth, refreshKey }: Props) {
             </div>
 
             {/* Expenses of the selected day */}
-            <div className="sec-title" style={{ margin: '16px 0 8px' }}>
-                Khoản chi ngày {selected.split('-').reverse().slice(0, 2).join('/')}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '16px 0 8px' }}>
+                <div className="sec-title" style={{ margin: 0 }}>
+                    Khoản chi ngày {selected.split('-').reverse().slice(0, 2).join('/')}
+                </div>
+                {onCreate && (
+                    <button className="pill on" onClick={() => onCreate(selected)}>+ Thêm khoản chi</button>
+                )}
             </div>
             {selectedList.length === 0 ? (
                 <div className="card pad" style={{ textAlign: 'center', color: 'var(--ink-3)', fontSize: 13 }}>Không có khoản chi</div>
