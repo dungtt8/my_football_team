@@ -6,6 +6,7 @@ import logger from '../../common/utils/logger';
 
 const GOAL_POINTS = 2;
 const ASSIST_POINTS = 1;
+const MOTM_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LEDGER_REASONS = [
   'match_performance',
   'match_performance_adjustment',
@@ -212,5 +213,77 @@ export class MatchPerformanceService {
     );
     logger.info('Match result recorded', { session_id: sessionId, home_score, away_score });
     return rows[0];
+  }
+
+  /** MOTM state: candidates (checked in 'yes') with votes, my vote, deadline (match + 24h), winners. */
+  async getMotm(sessionId: any, userId: any, teamId: any) {
+    const session = await this.assertMatchSession(sessionId, teamId);
+    const deadline = new Date(new Date(session.session_date).getTime() + MOTM_WINDOW_MS);
+    const closed = Date.now() > deadline.getTime();
+
+    const rows = await this.prisma.raw<any[]>(
+      `SELECT u.id AS user_id, u.full_name, u.email, COUNT(v.id)::int AS votes
+       FROM attendance_checkins c
+       JOIN users u ON u.id = c.user_id
+       LEFT JOIN motm_votes v ON v.candidate_id = c.user_id AND v.session_id = c.session_id
+       WHERE c.session_id = $1 AND c.team_id = $2 AND c.response = 'yes'
+       GROUP BY u.id, u.full_name, u.email
+       ORDER BY votes DESC, u.full_name`,
+      bi(sessionId),
+      bi(teamId),
+    );
+    const candidates = rows.map((c) => ({ ...c, user_id: String(c.user_id) }));
+    const mine = (
+      await this.prisma.raw<any[]>(
+        'SELECT candidate_id FROM motm_votes WHERE session_id = $1 AND voter_id = $2',
+        bi(sessionId),
+        bi(userId),
+      )
+    )[0];
+    const top = candidates.length ? candidates[0].votes : 0;
+    const winners =
+      closed && top > 0 ? candidates.filter((c) => c.votes === top).map((c) => c.user_id) : [];
+
+    return {
+      deadline: deadline.toISOString(),
+      closed,
+      my_vote: mine ? String(mine.candidate_id) : null,
+      winners,
+      candidates,
+    };
+  }
+
+  /** Cast or change the caller's MOTM vote until the deadline. */
+  async voteMotm(sessionId: any, voterId: any, teamId: any, candidateId: any) {
+    const session = await this.assertMatchSession(sessionId, teamId);
+    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS) {
+      throw new ValidationError('Voting has closed (24h after the match)');
+    }
+    if (String(candidateId) === String(voterId)) {
+      throw new ValidationError('You cannot vote for yourself');
+    }
+    const attended = await this.prisma.attendance_checkins.findFirst({
+      where: {
+        session_id: bi(sessionId),
+        user_id: bi(candidateId),
+        team_id: bi(teamId),
+        response: 'yes',
+      },
+    });
+    if (!attended) throw new ValidationError('Candidate did not attend this match');
+
+    const now = new Date();
+    await this.prisma.raw(
+      `INSERT INTO motm_votes (session_id, team_id, voter_id, candidate_id, created_at, updated_at)
+       VALUES ($1, $2, $3, $4, $5, $5)
+       ON CONFLICT (session_id, voter_id)
+       DO UPDATE SET candidate_id = EXCLUDED.candidate_id, updated_at = EXCLUDED.updated_at`,
+      bi(sessionId),
+      bi(teamId),
+      bi(voterId),
+      bi(candidateId),
+      now,
+    );
+    return this.getMotm(sessionId, voterId, teamId);
   }
 }

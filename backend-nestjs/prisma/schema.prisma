@@ -285,6 +285,21 @@ model match_performances {
   @@map("match_performances")
 }
 
+// migration 020
+model motm_votes {
+  id           BigInt    @id @default(autoincrement())
+  session_id   BigInt
+  team_id      BigInt
+  voter_id     BigInt
+  candidate_id BigInt
+  created_at   DateTime? @default(now())
+  updated_at   DateTime? @default(now())
+
+  @@unique([session_id, voter_id])
+  @@index([session_id, candidate_id])
+  @@map("motm_votes")
+}
+
 // migration 019
 model calendar_notes {
   id         BigInt    @id @default(autoincrement())

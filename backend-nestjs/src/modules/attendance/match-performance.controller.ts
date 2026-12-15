@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put } from '@nestjs/common';
 import { MatchPerformanceService } from './match-performance.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, CurrentTeam } from '../../common/decorators/current-user.decorator';
@@ -21,6 +21,7 @@ export class MatchPerformanceController {
   }
 
   @Post(':id/performance')
+  @HttpCode(200)
   @Roles('member', 'co_manager', 'owner')
   async submit(
     @Param('id') id: string,
@@ -54,6 +55,24 @@ export class MatchPerformanceController {
       throw new ValidationError('status must be "approved", "rejected", or "pending"');
     }
     return this.performance.reviewPerformance(id, userId, user.id, team.id, { goals, assists, status });
+  }
+
+  @Get(':id/motm')
+  @Roles('member', 'co_manager', 'owner')
+  async getMotm(@Param('id') id: string, @CurrentUser() user: any, @CurrentTeam() team: any) {
+    return this.performance.getMotm(id, user.id, team.id);
+  }
+
+  @Put(':id/motm')
+  @Roles('member', 'co_manager', 'owner')
+  async voteMotm(
+    @Param('id') id: string,
+    @Body() body: any,
+    @CurrentUser() user: any,
+    @CurrentTeam() team: any,
+  ) {
+    if (!body?.candidate_id) throw new ValidationError('candidate_id is required');
+    return this.performance.voteMotm(id, user.id, team.id, body.candidate_id);
   }
 
   @Put(':id/result')

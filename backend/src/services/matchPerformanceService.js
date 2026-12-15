@@ -176,7 +176,66 @@ async function setMatchResult(sessionId, teamId, reviewerId, { home_score, away_
     return updated;
 }
 
+const MOTM_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * MOTM voting state for a match session: candidates (members who checked in
+ * 'yes') with vote counts, the caller's vote, deadline (match time + 24h)
+ * and the winner(s) once voting is closed.
+ */
+async function getMotm(sessionId, userId, teamId) {
+    const session = await getMatchSessionOrThrow(sessionId, teamId);
+    const deadline = new Date(new Date(session.session_date).getTime() + MOTM_WINDOW_MS);
+    const closed = Date.now() > deadline.getTime();
+
+    const candidates = await db('attendance_checkins as c')
+        .join('users as u', 'u.id', 'c.user_id')
+        .leftJoin('motm_votes as v', function () {
+            this.on('v.candidate_id', 'c.user_id').andOn('v.session_id', 'c.session_id');
+        })
+        .where({ 'c.session_id': sessionId, 'c.team_id': teamId, 'c.response': 'yes' })
+        .groupBy('u.id', 'u.full_name', 'u.email')
+        .select('u.id as user_id', 'u.full_name', 'u.email', db.raw('count(v.id)::int as votes'))
+        .orderBy([{ column: 'votes', order: 'desc' }, { column: 'u.full_name' }]);
+
+    const mine = await db('motm_votes').where({ session_id: sessionId, voter_id: userId }).first();
+    const top = candidates.length ? candidates[0].votes : 0;
+    const winners = closed && top > 0 ? candidates.filter(c => c.votes === top).map(c => c.user_id) : [];
+
+    return {
+        deadline: deadline.toISOString(),
+        closed,
+        my_vote: mine ? String(mine.candidate_id) : null,
+        winners: winners.map(String),
+        candidates: candidates.map(c => ({ ...c, user_id: String(c.user_id) })),
+    };
+}
+
+/** Cast or change the caller's MOTM vote until the deadline. */
+async function voteMotm(sessionId, voterId, teamId, candidateId) {
+    const session = await getMatchSessionOrThrow(sessionId, teamId);
+    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS)
+        throw new ValidationError('Voting has closed (24h after the match)');
+    if (String(candidateId) === String(voterId))
+        throw new ValidationError('You cannot vote for yourself');
+
+    const attended = await db('attendance_checkins')
+        .where({ session_id: sessionId, user_id: candidateId, team_id: teamId, response: 'yes' })
+        .first();
+    if (!attended) throw new ValidationError('Candidate did not attend this match');
+
+    const now = new Date();
+    await db('motm_votes')
+        .insert({ session_id: sessionId, team_id: teamId, voter_id: voterId, candidate_id: candidateId, created_at: now, updated_at: now })
+        .onConflict(['session_id', 'voter_id'])
+        .merge({ candidate_id: candidateId, updated_at: now });
+
+    return getMotm(sessionId, voterId, teamId);
+}
+
 module.exports = {
+    getMotm,
+    voteMotm,
     computePoints,
     getPerformancesForSession,
     submitOwnPerformance,

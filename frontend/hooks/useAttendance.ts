@@ -117,6 +117,21 @@ export interface MatchPerformance {
     email?: string
 }
 
+export interface MotmCandidate {
+    user_id: string
+    full_name?: string
+    email?: string
+    votes: number
+}
+
+export interface MotmState {
+    deadline: string
+    closed: boolean
+    my_vote: string | null
+    winners: string[]
+    candidates: MotmCandidate[]
+}
+
 // ── Hook ──────────────────────────────────────────────────────────────────────
 
 export const useAttendance = () => {
@@ -218,6 +233,26 @@ export const useAttendance = () => {
             return await request<MatchPerformance>(`/attendance/sessions/${id}/performance/${userId}`, 'PATCH', data)
         } catch (err) {
             const e = err instanceof Error ? err : new Error('Failed to review performance')
+            setLocalError(e); throw e
+        }
+    }, [request])
+
+    const getMotm = useCallback(async (id: string) => {
+        try {
+            setLocalError(null)
+            return await request<MotmState>(`/attendance/sessions/${id}/motm`, 'GET')
+        } catch (err) {
+            setLocalError(err instanceof Error ? err : new Error('Failed to fetch MOTM'))
+            return null
+        }
+    }, [request])
+
+    const voteMotm = useCallback(async (id: string, candidateId: string) => {
+        try {
+            setLocalError(null)
+            return await request<MotmState>(`/attendance/sessions/${id}/motm`, 'PUT', { candidate_id: candidateId })
+        } catch (err) {
+            const e = err instanceof Error ? err : new Error('Failed to vote MOTM')
             setLocalError(e); throw e
         }
     }, [request])
@@ -363,6 +398,8 @@ export const useAttendance = () => {
         submitMyPerformance,
         reviewPerformance,
         setMatchResult,
+        getMotm,
+        voteMotm,
         getActiveCheckin,
         respondToCheckin,
         managerRespondToCheckin,
