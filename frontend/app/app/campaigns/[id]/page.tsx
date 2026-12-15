@@ -23,6 +23,7 @@ export default function CampaignDetailPage() {
         coManagerApprove,
         coManagerReject,
         coManagerExempt,
+        coManagerReopen,
         closeCampaign,
         remindCampaign,
         getMissingMembers,
@@ -446,6 +447,12 @@ export default function CampaignDetailPage() {
                                             className="btn btn-ghost btn-sm">Miễn</button>
                                         <button disabled={isActing} onClick={() => act(() => coManagerReject(id, a.user_id), 'Đã từ chối')}
                                             className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}>Từ chối</button>
+                                    </div>
+                                )}
+                                {a.status === 'rejected' && (
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                        <button disabled={isActing} onClick={() => act(() => coManagerReopen(id, a.user_id), 'Đã mở lại')}
+                                            className="btn btn-ghost btn-sm">Mở lại</button>
                                     </div>
                                 )}
                                 {a.status === 'pending_confirmation' && (

@@ -69,6 +69,7 @@ export interface UseCampaignReturn {
     coManagerApprove: (campaignId: string, userId: string, amount?: number) => Promise<CampaignAssignment>
     coManagerReject: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     coManagerExempt: (campaignId: string, userId: string) => Promise<CampaignAssignment>
+    coManagerReopen: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     closeCampaign: (id: string) => Promise<Campaign>
     remindCampaign: (id: string) => Promise<{ successful: number; failed: number; total: number }>
     getMissingMembers: (id: string) => Promise<{ user_id: string; full_name: string }[]>
@@ -238,6 +239,20 @@ export const useCampaign = (): UseCampaignReturn => {
         [request]
     )
 
+    const coManagerReopen = useCallback(
+        async (campaignId: string, userId: string) => {
+            try {
+                setLocalError(null)
+                return await request<CampaignAssignment>(`/campaigns/${campaignId}/assignments/${userId}/reopen`, 'PATCH')
+            } catch (err) {
+                const error = err instanceof Error ? err : new Error('Failed to reopen assignment')
+                setLocalError(error)
+                throw error
+            }
+        },
+        [request]
+    )
+
     const closeCampaign = useCallback(
         async (id: string) => {
             try {
@@ -319,6 +334,7 @@ export const useCampaign = (): UseCampaignReturn => {
         coManagerApprove,
         coManagerReject,
         coManagerExempt,
+        coManagerReopen,
         closeCampaign,
         remindCampaign,
         getMissingMembers,

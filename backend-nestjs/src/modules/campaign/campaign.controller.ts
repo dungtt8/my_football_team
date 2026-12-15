@@ -563,6 +563,46 @@ export class CampaignController {
     return updatedAssignment;
   }
 
+  // Reopen a rejected assignment (e.g. member rejected by mistake)
+  @Patch(':id/assignments/:userId/reopen')
+  @Roles('co_manager', 'owner')
+  async coManagerReopen(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @CurrentTeam() team: any,
+  ) {
+    const campaign = await this.prisma.campaigns.findFirst({
+      where: { id: bi(id), team_id: bi(team.id) },
+    });
+    if (!campaign) throw new NotFoundError('Campaign', id);
+
+    const assignment = await this.prisma.campaign_assignments.findFirst({
+      where: { campaign_id: bi(id), user_id: bi(userId) },
+    });
+    if (!assignment) throw new NotFoundError('Assignment not found');
+    if (assignment.status !== 'rejected') {
+      throw new ConflictError(
+        `Assignment status is ${assignment.status}, cannot reopen`,
+      );
+    }
+
+    const updatedAssignment = await this.prisma.campaign_assignments.update({
+      where: { id: assignment.id },
+      data: {
+        status: 'pending_confirmation',
+        rejected_at: null,
+        rejected_reason: null,
+        updated_at: new Date(),
+      },
+    });
+    logger.info('Campaign assignment reopened successfully', {
+      assignment_id: assignment.id,
+      campaign_id: id,
+      user_id: userId,
+    });
+    return updatedAssignment;
+  }
+
   @Post(':id/close')
   @Roles('co_manager', 'owner')
   @HttpCode(200)
