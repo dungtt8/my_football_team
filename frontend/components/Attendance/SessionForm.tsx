@@ -128,15 +128,15 @@ export const SessionForm: React.FC<SessionFormProps> = ({ onSubmit, isLoading = 
             </div>
 
             {/* Thời gian & Hạn chót — 2 cột */}
-            <div style={{ display: 'flex', gap: '12px' }}>
-                <div style={{ flex: 1 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
+                <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                     <label style={labelStyle}>Giờ diễn ra <span style={{ color: G.red }}>*</span></label>
                     <input type="datetime-local" value={formData.session_date}
                         onChange={(e) => setFormData({ ...formData, session_date: e.target.value })}
                         style={{ ...inputStyle, borderColor: errors.session_date ? G.red : G.glassBorder }} />
                     {errors.session_date && <p style={{ fontSize: '12px', color: G.red, margin: '3px 0 0 2px' }}>{errors.session_date}</p>}
                 </div>
-                <div style={{ flex: 1 }}>
+                <div style={{ flex: '1 1 200px', minWidth: 0 }}>
                     <label style={labelStyle}>Hạn chót điểm danh <span style={{ color: G.red }}>*</span></label>
                     <input type="datetime-local" value={formData.check_in_deadline}
                         onChange={(e) => setFormData({ ...formData, check_in_deadline: e.target.value })}
