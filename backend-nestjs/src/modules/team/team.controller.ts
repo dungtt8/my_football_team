@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -385,18 +386,26 @@ export class TeamController {
 
   @Get('team/members')
   @Roles('member', 'co_manager', 'owner')
-  async listMembers(@CurrentUser() user: any) {
+  async listMembers(
+    @CurrentUser() user: any,
+    @Query('include_inactive') includeInactive?: string,
+  ) {
     const teamId = user.team_id;
+    // Paused ('inactive') members are only returned when explicitly requested
+    const statuses =
+      includeInactive === '1' ? ['active', 'inactive'] : ['active'];
     const members = await this.prisma.raw<any[]>(
       `SELECT u.id, u.full_name, u.email, u.phone, tm.role, tm.status,
               tm.created_at, tm.jersey_number, u.last_login_at
        FROM team_members tm
        JOIN users u ON u.id = tm.user_id
-       WHERE tm.team_id = $1 AND tm.status = 'active'
+       WHERE tm.team_id = $1 AND tm.status = ANY($2::text[])
          AND tm.deleted_at IS NULL AND u.deleted_at IS NULL
-       ORDER BY CASE tm.role WHEN 'owner' THEN 0 WHEN 'co_manager' THEN 1 ELSE 2 END,
+       ORDER BY (tm.status = 'inactive'),
+                CASE tm.role WHEN 'owner' THEN 0 WHEN 'co_manager' THEN 1 ELSE 2 END,
                 u.full_name`,
       bi(teamId),
+      statuses,
     );
     return { data: members, total: members.length };
   }

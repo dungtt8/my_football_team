@@ -44,7 +44,7 @@ export default function TeamMembersPage() {
     const [isActioning, setIsActioning] = useState(false)
 
     useEffect(() => {
-        listMembers().then(setMembers).catch(() => toast('Không thể tải danh sách', 'error'))
+        listMembers(true).then(setMembers).catch(() => toast('Không thể tải danh sách', 'error'))
     }, [])
 
     const openEdit = (m: TeamMember) => {
@@ -133,7 +133,9 @@ export default function TeamMembersPage() {
             </div>
 
             {/* Count */}
-            <p style={{ fontSize: '13px', color: G.t3, marginBottom: '16px' }}>{members.length} thành viên</p>
+            <p style={{ fontSize: '13px', color: G.t3, marginBottom: '16px' }}>{members.filter(m => m.status !== 'inactive').length} thành viên
+                {members.some(m => m.status === 'inactive') && ` · ${members.filter(m => m.status === 'inactive').length} đang tạm dừng`}
+            </p>
 
             {/* Member list */}
             {loading ? (
@@ -144,12 +146,15 @@ export default function TeamMembersPage() {
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
                     {members.map(m => {
                         const isMe = m.id === (user as any)?.id
+                        const isPaused = m.status === 'inactive'
                         return (
                             <div key={m.id} style={{
                                 display: 'flex', flexDirection: 'column', gap: '10px',
                                 padding: '14px 16px', background: isMe ? G.accentDim : G.glass,
+                                opacity: isPaused ? 0.6 : 1,
                                 border: `1px solid ${isMe ? 'rgba(18,183,106,0.20)' : G.glassBorder}`,
                                 borderRadius: '16px', backdropFilter: 'blur(12px)',
+                                borderStyle: isPaused ? 'dashed' : 'solid',
                             }}>
                                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px' }}>
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
@@ -162,6 +167,11 @@ export default function TeamMembersPage() {
                                         <div style={{ minWidth: 0 }}>
                                             <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: G.t1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {m.jersey_number ? `#${m.jersey_number} ` : ''}{m.full_name}{isMe ? ' (tôi)' : ''}
+                                                {isPaused && (
+                                                    <span style={{ marginLeft: '8px', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: 'rgba(255,122,26,0.12)', color: '#FF7A1A', border: '1px solid rgba(255,122,26,0.3)' }}>
+                                                        ⏸ Tạm dừng
+                                                    </span>
+                                                )}
                                             </p>
                                             <p style={{ margin: '2px 0 0', fontSize: '11px', color: G.t3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {m.phone || m.email}
@@ -177,9 +187,9 @@ export default function TeamMembersPage() {
                                         <button onClick={() => openEdit(m)} style={{ padding: '6px 10px', borderRadius: '8px', background: '#F3F6FA', border: `1px solid ${G.glassBorder}`, color: G.t2, fontSize: '12px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { (e.currentTarget as any).background = G.blue; (e.currentTarget as any).color = '#FFFFFF' }} onMouseLeave={(e) => { (e.currentTarget as any).background = '#F3F6FA'; (e.currentTarget as any).color = G.t2 }}>
                                             Sửa
                                         </button>
-                                        <button onClick={() => setConfirmAction({ type: 'deactivate', memberId: m.id, memberName: m.full_name })} style={{ padding: '6px 10px', borderRadius: '8px', background: 'rgba(255,122,26,0.1)', border: `1px solid rgba(255,122,26,0.2)`, color: '#FF7A1A', fontSize: '12px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { (e.currentTarget as any).background = 'rgba(255,122,26,0.2)' }} onMouseLeave={(e) => { (e.currentTarget as any).background = 'rgba(255,122,26,0.1)' }}>
+                                        {!isPaused && <button onClick={() => setConfirmAction({ type: 'deactivate', memberId: m.id, memberName: m.full_name })} style={{ padding: '6px 10px', borderRadius: '8px', background: 'rgba(255,122,26,0.1)', border: `1px solid rgba(255,122,26,0.2)`, color: '#FF7A1A', fontSize: '12px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { (e.currentTarget as any).background = 'rgba(255,122,26,0.2)' }} onMouseLeave={(e) => { (e.currentTarget as any).background = 'rgba(255,122,26,0.1)' }}>
                                             Tạm dừng
-                                        </button>
+                                        </button>}
                                         <button onClick={() => setConfirmAction({ type: 'kick', memberId: m.id, memberName: m.full_name })} style={{ padding: '6px 10px', borderRadius: '8px', background: G.redDim, border: `1px solid rgba(240,68,56,0.2)`, color: G.red, fontSize: '12px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { (e.currentTarget as any).background = 'rgba(240,68,56,0.25)' }} onMouseLeave={(e) => { (e.currentTarget as any).background = G.redDim }}>
                                             Loại
                                         </button>
