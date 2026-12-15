@@ -302,7 +302,7 @@ export default function CampaignDetailPage() {
                 <div className="tiles">
                     {[
                         { label: 'Đã duyệt', value: breakdown.approved, bg: 'var(--brand-050)', color: 'var(--brand-700)' },
-                        { label: 'Chờ duyệt', value: breakdown.pending_approval, bg: 'var(--accent-050)', color: 'var(--accent)' },
+                        { label: 'Chờ duyệt', value: breakdown.pending_approval, bg: 'var(--accent-050)', color: 'var(--accent-ink)' },
                         { label: 'Chờ xác nhận', value: breakdown.pending_confirmation, bg: 'var(--surface-2)', color: 'var(--ink-3)' },
                         { label: 'Từ chối', value: breakdown.rejected, bg: 'var(--danger-050)', color: 'var(--danger)' },
                         { label: 'Miễn', value: breakdown.exempt, bg: 'var(--blue-050)', color: 'var(--blue)' },
@@ -437,7 +437,7 @@ export default function CampaignDetailPage() {
                                             onChange={(e) => setApproveAmounts(prev => ({ ...prev, [a.user_id]: e.target.value }))}
                                             title="Số tiền duyệt cho thành viên này"
                                             style={{
-                                                width: 92, padding: '7px 8px', fontSize: 12.5, fontWeight: 600,
+                                                width: 92, padding: '7px 8px', fontSize: 13, fontWeight: 600,
                                                 border: '1.5px solid var(--line)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)',
                                             }}
                                         />

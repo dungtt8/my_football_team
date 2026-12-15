@@ -10,7 +10,7 @@ const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
     accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)',
     blue: '#2E7CF6', blueDim: 'rgba(46,124,246,0.12)',
-    t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
     red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
 }
 
@@ -91,13 +91,13 @@ export default function TeamMembersPage() {
     const initials = (name: string) => name.split(' ').map(w => w[0]).slice(-2).join('').toUpperCase()
 
     return (
-        <div style={{ minHeight: '100vh', padding: '24px 20px', color: G.t1, width: '100%', boxSizing: 'border-box' }}>
+        <div className="screen-body page-wrap" style={{ color: G.t1 }}>
             {/* Header */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '28px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                     <button onClick={() => router.back()} style={{ background: G.glass, border: `1px solid ${G.glassBorder}`, color: G.t1, borderRadius: '10px', padding: '8px 12px', cursor: 'pointer', fontSize: '16px' }}>‹</button>
                     <div>
-                        <p style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: G.accent, marginBottom: '4px' }}>Đội bóng</p>
+                        <p style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: G.accent, marginBottom: '4px' }}>Đội bóng</p>
                         <h1 style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1, margin: 0 }}>Quản lý thành viên</h1>
                     </div>
                 </div>
@@ -160,7 +160,7 @@ export default function TeamMembersPage() {
                                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flex: 1, minWidth: 0 }}>
                                         <div style={{
                                             width: '40px', height: '40px', borderRadius: '50%', flexShrink: 0,
-                                            background: m.role === 'owner' ? 'linear-gradient(135deg, #12B76A, #039855)' : m.role === 'co_manager' ? 'linear-gradient(135deg, #2E7CF6, #1D4ED8)' : '#E7ECF3',
+                                            background: m.role === 'owner' ? 'var(--brand-gradient)' : m.role === 'co_manager' ? 'linear-gradient(135deg, #2E7CF6, #1D4ED8)' : '#E7ECF3',
                                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                                             fontSize: '14px', fontWeight: 700, color: m.role === 'member' ? G.t2 : '#FFFFFF',
                                         }}>{initials(m.full_name || 'U')}</div>
@@ -168,17 +168,17 @@ export default function TeamMembersPage() {
                                             <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: G.t1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {m.jersey_number ? `#${m.jersey_number} ` : ''}{m.full_name}{isMe ? ' (tôi)' : ''}
                                                 {isPaused && (
-                                                    <span style={{ marginLeft: '8px', fontSize: '10px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: 'rgba(255,122,26,0.12)', color: '#FF7A1A', border: '1px solid rgba(255,122,26,0.3)' }}>
+                                                    <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: 'rgba(255,122,26,0.12)', color: '#FF7A1A', border: '1px solid rgba(255,122,26,0.3)' }}>
                                                         ⏸ Tạm dừng
                                                     </span>
                                                 )}
                                             </p>
-                                            <p style={{ margin: '2px 0 0', fontSize: '11px', color: G.t3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                            <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {m.phone || m.email}
                                             </p>
                                         </div>
                                     </div>
-                                    <span style={{ fontSize: '11px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', background: roleBg(m.role), color: roleColor(m.role), border: `1px solid ${roleBorder(m.role)}`, flexShrink: 0 }}>
+                                    <span style={{ fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', background: roleBg(m.role), color: roleColor(m.role), border: `1px solid ${roleBorder(m.role)}`, flexShrink: 0 }}>
                                         {ROLE_LABELS[m.role] || m.role}
                                     </span>
                                 </div>

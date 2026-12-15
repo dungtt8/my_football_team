@@ -5,7 +5,7 @@ import React from 'react'
 const G = {
   glass: '#FFFFFF', glassBorder: '#E7ECF3',
   accent: '#12B76A', blue: '#2E7CF6', red: '#F04438',
-  t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+  t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 interface AttendanceStatsCardProps {

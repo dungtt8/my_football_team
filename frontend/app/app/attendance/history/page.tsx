@@ -11,7 +11,7 @@ import { AttendanceStatsCard } from '@/components/Attendance/AttendanceStatsCard
 const G = {
     bg: '#FFFFFF', glass: '#FFFFFF', glassBorder: '#E7ECF3',
     accent: '#12B76A', blue: '#2E7CF6',
-    t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 const inputStyle: React.CSSProperties = {
@@ -127,16 +127,7 @@ export default function AttendanceHistoryPage() {
 
     return (
         <div
-            style={{
-                padding: '20px 16px',
-                paddingBottom: '100px',
-                minHeight: '100%',
-                width: '100%',
-                boxSizing: 'border-box',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '24px',
-            }}
+            className="screen-body page-wrap"
         >
             {/* Header */}
             <div>

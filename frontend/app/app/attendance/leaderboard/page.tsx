@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useAttendance, LeaderboardEntry } from '@/hooks/useAttendance'
 import { useToast } from '@/hooks/useToast'
 import { CaretLeft, CaretRight } from 'phosphor-react'
+import { Viewport } from '@/components/Common/Viewport'
 
 const AVATAR_GRADS = [
     'linear-gradient(135deg,#FFB27A,#FF7A1A)',
@@ -57,7 +58,7 @@ export default function LeaderboardPage() {
             setEntries(data || [])
         } catch (error) {
             console.error('Error loading leaderboard:', error)
-            toast('Failed to load leaderboard', 'error')
+            toast('Không thể tải bảng xếp hạng', 'error')
         } finally {
             setIsLoading(false)
         }
@@ -209,29 +210,29 @@ export default function LeaderboardPage() {
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
 
             {/* Mobile header — matches mockup M.rank */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div className="eyebrow">Bảng xếp hạng</div>
                 <div className="sec-title" style={{ fontSize: 22, marginTop: 4 }}>Cầu thủ chuyên cần nhất</div>
-            </div>
+            </Viewport>
 
             {/* Desktop header — matches mockup D.rank .page-h */}
-            <div className="hidden md:block page-h">
+            <Viewport only="desktop" className="page-h">
                 <h1>Bảng xếp hạng 🏆</h1>
                 <p>Cầu thủ chuyên cần nhất mùa giải.</p>
-            </div>
+            </Viewport>
 
             {/* Mobile layout — matches mockup M.rank: pills, podium, list, level */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {pillsAndNavEl}
                     {podiumEl}
                     {restListEl}
                     {levelEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Desktop layout — matches mockup D.rank: pills+full list (left) | podium+level (right) */}
-            <div className="hidden md:block">
+            <Viewport only="desktop">
                 <div className="dgrid">
                     <div className="card">
                         <div className="pad">{pillsAndNavEl}</div>
@@ -242,7 +243,7 @@ export default function LeaderboardPage() {
                         {levelEl}
                     </div>
                 </div>
-            </div>
+            </Viewport>
         </div>
     )
 }

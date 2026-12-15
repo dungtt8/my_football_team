@@ -23,8 +23,8 @@ const G = {
     accent: '#12B76A',
     orange: '#F5A623',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
     red: '#F04438',
 }
 
@@ -39,7 +39,7 @@ const CATEGORIES = [
 const labelStyle: React.CSSProperties = {
     display: 'block',
     marginBottom: '6px',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.09em',

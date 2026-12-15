@@ -112,7 +112,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                     <div style={{ fontFamily: 'var(--font-head)', fontWeight: 700, fontSize: '15px', color: '#fff' }}>
                         {(user as any)?.teamName || 'My Football Team'}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)' }}>Quản lý đội bóng</div>
+                    <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>Quản lý đội bóng</div>
                 </div>
             </div>
 
@@ -135,7 +135,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
 
             {/* Navigation Items */}
             <nav className="flex-1 px-3 overflow-y-auto">
-                <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', padding: '20px 12px 8px' }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', padding: '20px 12px 8px' }}>
                     Cầu thủ
                 </div>
                 <div className="space-y-1">
@@ -147,7 +147,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                                 href={item.path}
                                 className="flex items-center gap-3 px-3 py-3 rounded-xl transition-all"
                                 style={{
-                                    background: active ? 'linear-gradient(135deg, var(--brand), var(--brand-600))' : 'transparent',
+                                    background: active ? 'var(--brand-gradient)' : 'transparent',
                                     color: active ? '#fff' : 'rgba(255,255,255,0.68)',
                                     fontWeight: active ? 700 : 600,
                                     boxShadow: active ? 'var(--shadow-brand)' : 'none',
@@ -161,7 +161,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                                 {item.countKey && counts[item.countKey] > 0 && (
                                     <span style={{
                                         marginLeft: 'auto', background: 'var(--accent)', color: '#fff',
-                                        fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '99px',
+                                        fontSize: '12px', fontWeight: 800, padding: '2px 7px', borderRadius: '99px',
                                     }}>
                                         {counts[item.countKey]}
                                     </span>
@@ -173,7 +173,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
 
                 {isManager && (
                     <>
-                        <div style={{ fontSize: '10px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', padding: '20px 12px 8px' }}>
+                        <div style={{ fontSize: '12px', fontWeight: 700, letterSpacing: '0.14em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.35)', padding: '20px 12px 8px' }}>
                             Ban quản lý
                         </div>
                         <div className="space-y-1">
@@ -185,7 +185,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                                         href={item.path}
                                         className="flex items-center gap-3 px-3 py-3 rounded-xl transition-all"
                                         style={{
-                                            background: active ? 'linear-gradient(135deg, var(--brand), var(--brand-600))' : 'transparent',
+                                            background: active ? 'var(--brand-gradient)' : 'transparent',
                                             color: active ? '#fff' : 'rgba(255,255,255,0.68)',
                                             fontWeight: active ? 700 : 600,
                                             boxShadow: active ? 'var(--shadow-brand)' : 'none',
@@ -199,7 +199,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                                         {item.countKey && counts[item.countKey] > 0 && (
                                             <span style={{
                                                 marginLeft: 'auto', background: 'var(--accent)', color: '#fff',
-                                                fontSize: '10px', fontWeight: 800, padding: '2px 7px', borderRadius: '99px',
+                                                fontSize: '12px', fontWeight: 800, padding: '2px 7px', borderRadius: '99px',
                                             }}>
                                                 {counts[item.countKey]}
                                             </span>
@@ -231,7 +231,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                             <p style={{ fontSize: '13px', color: '#fff', fontWeight: 700, fontFamily: 'var(--font-head)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {user.name}
                             </p>
-                            <p style={{ fontSize: '11px', color: 'rgba(255,255,255,0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            <p style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {user.email}
                             </p>
                         </div>

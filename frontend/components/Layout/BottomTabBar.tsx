@@ -115,7 +115,7 @@ export const BottomTabBar: React.FC = () => {
                                 </span>
 
                                 <span
-                                    className="text-[10.5px] whitespace-nowrap"
+                                    className="text-xs whitespace-nowrap"
                                     style={{
                                         color: active ? 'var(--brand-600)' : 'var(--ink-4)',
                                         fontWeight: active ? 700 : 600,

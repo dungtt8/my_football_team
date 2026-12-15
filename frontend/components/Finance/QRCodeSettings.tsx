@@ -5,6 +5,7 @@ import { Bank, QrCode, UploadSimple, Trash, CheckCircle } from 'phosphor-react'
 import { useApi } from '@/hooks/useApi'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
+import { Modal } from '@/components/Common/Modal'
 
 interface PaymentSettings {
     bank_account_number?: string
@@ -46,6 +47,7 @@ export const QRCodeSettings: React.FC<QRCodeSettingsProps> = ({ isOwner, readOnl
     const [bankAccount, setBankAccount] = useState('')
     const [bankName, setBankName] = useState('')
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
+    const [confirmDelete, setConfirmDelete] = useState(false)
 
     useEffect(() => {
         if (authLoading) return
@@ -143,8 +145,7 @@ export const QRCodeSettings: React.FC<QRCodeSettingsProps> = ({ isOwner, readOnl
     }
 
     const handleDeleteQR = async () => {
-        if (!confirm('Bạn có chắc muốn xóa mã QR không?')) return
-
+        setConfirmDelete(false)
         try {
             setLoading(true)
             const response = await request<any>('/team/settings/qr-code', 'DELETE')
@@ -272,7 +273,7 @@ export const QRCodeSettings: React.FC<QRCodeSettingsProps> = ({ isOwner, readOnl
                                     <button className="btn btn-ghost btn-sm" onClick={() => fileInputRef.current?.click()} disabled={uploading}>
                                         <UploadSimple size={14} weight="bold" style={{ marginRight: 6, verticalAlign: -2 }} />Đổi ảnh
                                     </button>
-                                    <button className="btn btn-ghost btn-sm" onClick={handleDeleteQR} disabled={loading} style={{ color: 'var(--danger)' }}>
+                                    <button className="btn btn-ghost btn-sm" onClick={() => setConfirmDelete(true)} disabled={loading} style={{ color: 'var(--danger)' }}>
                                         <Trash size={14} weight="bold" style={{ marginRight: 6, verticalAlign: -2 }} />Xóa
                                     </button>
                                 </div>
@@ -319,6 +320,14 @@ export const QRCodeSettings: React.FC<QRCodeSettingsProps> = ({ isOwner, readOnl
                     )}
                 </div>
             </div>
+
+            <Modal open={confirmDelete} onClose={() => setConfirmDelete(false)} title="Xoá mã QR?" maxWidth={380}>
+                <p style={{ color: 'var(--ink-2)', marginBottom: 16 }}>Bạn có chắc muốn xoá mã QR không?</p>
+                <div style={{ display: 'flex', gap: 10 }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setConfirmDelete(false)}>Huỷ</button>
+                    <button className="btn btn-danger" style={{ flex: 1 }} onClick={handleDeleteQR}>Xoá</button>
+                </div>
+            </Modal>
         </div>
     )
 }

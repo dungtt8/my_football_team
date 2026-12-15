@@ -20,8 +20,8 @@ const G = {
     yellow: '#F5A623',
     yellowDim: 'rgba(245,166,35,0.12)',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
 }
 
 export default function SessionDetailPage() {
@@ -109,12 +109,10 @@ export default function SessionDetailPage() {
     const fmtTime = (d: string) => new Date(d).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
     if (isLoading) return (
-        <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '24px' }}>
-            <div style={{ width: '100%', maxWidth: '480px' }}>
-                {[100, 80, 180, 200].map((h, i) => (
-                    <div key={i} style={{ height: h, background: G.glass, borderRadius: '16px', marginBottom: '12px' }} />
-                ))}
-            </div>
+        <div className="screen-body page-wrap">
+            {[100, 80, 180, 200].map((h, i) => (
+                <div key={i} className="skeleton" style={{ height: h, borderRadius: 16 }} />
+            ))}
         </div>
     )
 
@@ -122,7 +120,7 @@ export default function SessionDetailPage() {
     const isMatch = session.session_type === 'match'
 
     return (
-        <div style={{ minHeight: '100vh', padding: '24px 20px 40px', color: G.t1, width: '100%', boxSizing: 'border-box' }}>
+        <div className="screen-body page-wrap" style={{ color: G.t1 }}>
 
             {/* Back */}
             <button onClick={() => router.back()} style={{
@@ -139,7 +137,7 @@ export default function SessionDetailPage() {
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
                         <span style={{ fontSize: '36px' }}>{isMatch ? '⚽' : '🏃'}</span>
                         <div>
-                            <p style={{ fontSize: '11px', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: G.accent, margin: '0 0 4px' }}>
+                            <p style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: G.accent, margin: '0 0 4px' }}>
                                 {isMatch ? 'Trận đấu' : 'Buổi tập'}
                             </p>
                             <h1 style={{ fontSize: '24px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1, margin: 0 }}>
@@ -159,7 +157,7 @@ export default function SessionDetailPage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
                     {session.location && <span style={{ fontSize: '12px', color: G.t2 }}>📍 {session.location}</span>}
                     <span style={{
-                        fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
+                        fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
                         background: isActive ? G.accentDim : G.glass,
                         color: isActive ? G.accent : G.t3,
                         border: `1px solid ${isActive ? 'rgba(18,183,106,0.25)' : G.glassBorder}`,
@@ -185,11 +183,11 @@ export default function SessionDetailPage() {
                     {[
                         { label: 'Tham gia', value: stats.yes, color: G.accent, bg: G.accentDim, border: 'rgba(18,183,106,0.2)' },
                         { label: 'Không', value: stats.no, color: G.red, bg: G.redDim, border: 'rgba(240,68,56,0.2)' },
-                        { label: 'Chưa TL', value: stats.pending, color: G.yellow, bg: G.yellowDim, border: 'rgba(245,166,35,0.2)' },
+                        { label: 'Chưa trả lời', value: stats.pending, color: G.yellow, bg: G.yellowDim, border: 'rgba(245,166,35,0.2)' },
                         { label: 'Tổng', value: stats.total, color: G.t1, bg: G.glass, border: G.glassBorder },
                     ].map(s => (
                         <div key={s.label} style={{ background: s.bg, border: `1px solid ${s.border}`, borderRadius: '14px', padding: '12px 10px', backdropFilter: 'blur(12px)' }}>
-                            <p style={{ fontSize: '10px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: s.color, margin: '0 0 4px', opacity: 0.8 }}>{s.label}</p>
+                            <p style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.08em', textTransform: 'uppercase', color: s.color, margin: '0 0 4px', opacity: 0.8 }}>{s.label}</p>
                             <p style={{ fontSize: '26px', fontWeight: 700, color: s.color, margin: 0 }}>{s.value}</p>
                         </div>
                     ))}
@@ -313,7 +311,7 @@ export default function SessionDetailPage() {
                             ['all', 'Tất cả', stats?.total ?? 0, G.t3, G.glass, G.glassBorder],
                             ['yes', 'Tham gia', stats?.yes ?? 0, G.accent, G.accentDim, 'rgba(18,183,106,0.25)'],
                             ['no', 'Không', stats?.no ?? 0, G.red, G.redDim, 'rgba(240,68,56,0.25)'],
-                            ['pending', 'Chưa TL', stats?.pending ?? 0, G.yellow, G.yellowDim, 'rgba(245,166,35,0.25)'],
+                            ['pending', 'Chưa trả lời', stats?.pending ?? 0, G.yellow, G.yellowDim, 'rgba(245,166,35,0.25)'],
                         ] as const).map(([tab, label, count, color, bg, border]) => (
                             <button key={tab} onClick={() => setActiveTab(tab as any)} style={{
                                 padding: '6px 12px', borderRadius: '20px', fontSize: '12px', fontWeight: 600, cursor: 'pointer',
@@ -341,25 +339,25 @@ export default function SessionDetailPage() {
                                     <div>
                                         <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: G.t1 }}>{c.full_name || c.email}</p>
                                         {c.responded_at && (
-                                            <p style={{ margin: '2px 0 0', fontSize: '11px', color: G.t3 }}>lúc {fmtTime(c.responded_at)}</p>
+                                            <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t3 }}>lúc {fmtTime(c.responded_at)}</p>
                                         )}
                                     </div>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                                     <span style={{
-                                        fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
+                                        fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
                                         background: c.response === 'yes' ? G.accentDim : c.response === 'no' ? G.redDim : G.yellowDim,
                                         color: c.response === 'yes' ? G.accent : c.response === 'no' ? G.red : G.yellow,
                                         border: `1px solid ${c.response === 'yes' ? 'rgba(18,183,106,0.2)' : c.response === 'no' ? 'rgba(240,68,56,0.2)' : 'rgba(245,166,35,0.2)'}`,
                                     }}>
-                                        {c.response === 'yes' ? 'Tham gia' : c.response === 'no' ? 'Không' : 'Chưa TL'}
+                                        {c.response === 'yes' ? 'Tham gia' : c.response === 'no' ? 'Không' : 'Chưa trả lời'}
                                     </span>
                                     {isManager && isActive && c.response !== 'yes' && (
                                         <button
                                             disabled={!!isActing}
                                             onClick={() => act(`confirm-${c.id}`, () => managerRespondToCheckin(c.id, 'yes').then(() => {}), `Đã xác nhận tham gia cho ${c.full_name || c.email}`)}
                                             style={{
-                                                fontSize: '11px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', cursor: 'pointer',
+                                                fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', cursor: 'pointer',
                                                 background: G.accentDim, color: G.accent, border: `1px solid rgba(18,183,106,0.25)`,
                                                 opacity: isActing ? 0.6 : 1,
                                             }}
@@ -398,7 +396,7 @@ export default function SessionDetailPage() {
                 confirmClose ? (
                     <div style={{ background: G.redDim, border: `1px solid rgba(240,68,56,0.25)`, borderRadius: '16px', padding: '16px' }}>
                         <p style={{ fontSize: '13px', fontWeight: 600, color: G.red, margin: '0 0 4px' }}>Xác nhận đóng buổi?</p>
-                        <p style={{ fontSize: '11px', color: G.t3, margin: '0 0 14px' }}>Điểm sẽ được trao cho thành viên trả lời "Tham gia". Hành động không thể hoàn tác.</p>
+                        <p style={{ fontSize: '12px', color: G.t3, margin: '0 0 14px' }}>Điểm sẽ được trao cho thành viên trả lời "Tham gia". Hành động không thể hoàn tác.</p>
                         <div style={{ display: 'flex', gap: '8px' }}>
                             <button
                                 disabled={!!isActing}

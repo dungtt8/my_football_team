@@ -129,7 +129,7 @@ export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate, loadN
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4 }}>
                     {WEEKDAYS.map(w => (
-                        <div key={w} style={{ textAlign: 'center', fontSize: 11, fontWeight: 700, color: 'var(--ink-3)', padding: '4px 0' }}>{w}</div>
+                        <div key={w} style={{ textAlign: 'center', fontSize: 12, fontWeight: 700, color: 'var(--ink-3)', padding: '4px 0' }}>{w}</div>
                     ))}
                     {cells.map((day, i) => {
                         if (day === null) return <div key={`e${i}`} />
@@ -151,12 +151,12 @@ export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate, loadN
                             >
                                 <div style={{ fontSize: 13, fontWeight: k === todayKey ? 800 : 600 }}>{day}</div>
                                 {note && (
-                                    <div title={note} style={{ fontSize: 9, fontWeight: 600, color: 'var(--brand-600)', lineHeight: 1.2, padding: '0 2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <div title={note} style={{ fontSize: 12, fontWeight: 600, color: 'var(--brand-600)', lineHeight: 1.2, padding: '0 2px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                         📌 {note}
                                     </div>
                                 )}
                                 {list.length > 0 && (
-                                    <div style={{ fontSize: 10, fontWeight: 700, color: 'var(--danger)', marginTop: 2, lineHeight: 1.2 }}>
+                                    <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--danger)', marginTop: 2, lineHeight: 1.2 }}>
                                         -{fmtShort(total)}
                                         {list.length > 1 && <div style={{ color: 'var(--ink-3)', fontWeight: 600 }}>{list.length} khoản</div>}
                                     </div>
@@ -199,7 +199,7 @@ export default function ExpenseCalendar({ loadMonth, refreshKey, onCreate, loadN
             ) : (
                 <div className="card">
                     {selectedList.map(tx => (
-                        <div key={tx.id} className="row" onClick={() => router.push(`/app/finance/${tx.id}`)} style={{ cursor: 'pointer' }}>
+                        <div role="button" tabIndex={0} key={tx.id} className="row" onClick={() => router.push(`/app/finance/${tx.id}`)} style={{ cursor: 'pointer' }}>
                             <div className="lead" style={{ background: 'var(--danger-050)' }}>⬆️</div>
                             <div className="rc">
                                 <b>{tx.description || 'Chi tiêu'}</b>

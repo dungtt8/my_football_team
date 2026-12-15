@@ -6,7 +6,7 @@ import { AttendanceCheckin } from '@/hooks/useAttendance'
 const G = {
   glass: '#FFFFFF', glassBorder: '#E7ECF3', glassHover: '#EEF2F7',
   accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)', red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
-  t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+  t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 interface AttendanceListProps {

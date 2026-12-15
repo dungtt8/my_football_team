@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useAttendance, AttendanceRecord, AttendanceSession, UserStats } from '@/hooks/useAttendance'
 import { useToast } from '@/hooks/useToast'
 import { SessionForm, SessionFormData } from '@/components/Attendance/SessionForm'
+import { Viewport } from '@/components/Common/Viewport'
 
 export default function AttendancePage() {
     const router = useRouter()
@@ -113,8 +114,8 @@ export default function AttendancePage() {
         <div className="tiles">
             <div className="tile"><div className="n" style={{ color: 'var(--brand-600)' }}>{stats?.total_points ?? '—'}</div><div className="l">Điểm tháng</div></div>
             <div className="tile"><div className="n">{stats?.attended ?? '—'}</div><div className="l">Đã dự</div></div>
-            <div className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance/leaderboard')}>
-                <div className="n" style={{ color: 'var(--accent)' }}>{stats?.rank ? `#${stats.rank}` : '—'}</div><div className="l">Hạng</div>
+            <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance/leaderboard')}>
+                <div className="n" style={{ color: 'var(--accent-ink)' }}>{stats?.rank ? `#${stats.rank}` : '—'}</div><div className="l">Hạng</div>
             </div>
         </div>
     )
@@ -173,7 +174,7 @@ export default function AttendancePage() {
         </div>
     ) : (
         <div className="card pad" style={{ textAlign: 'center' }}>
-            <p style={{ color: 'var(--ink-3)', fontSize: 14, margin: 0 }}>Không có buổi active hôm nay</p>
+            <p style={{ color: 'var(--ink-3)', fontSize: 14, margin: 0 }}>Chưa có buổi điểm danh nào đang mở</p>
         </div>
     )
 
@@ -192,7 +193,7 @@ export default function AttendancePage() {
                 const isMatch = s.session_type === 'match'
                 const isPast = s.status === 'closed'
                 return (
-                    <div key={s.id} className="row" onClick={() => router.push(`/app/attendance/sessions/${s.id}`)} style={{ cursor: 'pointer', ...(isPast ? { opacity: .6 } : {}) }}>
+                    <div role="button" tabIndex={0} key={s.id} className="row" onClick={() => router.push(`/app/attendance/sessions/${s.id}`)} style={{ cursor: 'pointer', ...(isPast ? { opacity: .6 } : {}) }}>
                         <div className="lead" style={{ background: isPast ? 'var(--surface-2)' : isMatch ? 'var(--blue-050)' : 'var(--brand-050)' }}>{isMatch ? '⚽' : '🏃'}</div>
                         <div className="rc">
                             <b>{isMatch ? 'Trận đấu' : 'Buổi tập'}{s.location ? ` · ${s.location}` : ''}</b>
@@ -207,12 +208,12 @@ export default function AttendancePage() {
 
     const recentRecordsEl = recentRecords.length > 0 && (
         <div>
-            <div className="sec-title" style={{ marginBottom: 12 }}>Điểm danh gần đây<a onClick={() => router.push('/app/attendance/history')}>Xem tất cả</a></div>
+            <div className="sec-title" style={{ marginBottom: 12 }}>Điểm danh gần đây<a role="button" tabIndex={0} onClick={() => router.push('/app/attendance/history')}>Xem tất cả</a></div>
             <div className="card">
                 {recentRecords.slice(0, 5).map((record, idx) => {
                     const yes = record.response === 'yes'
                     return (
-                        <div key={record.id || idx} className="row" onClick={() => router.push(`/app/attendance/records/${record.id}`)} style={{ cursor: 'pointer' }}>
+                        <div role="button" tabIndex={0} key={record.id || idx} className="row" onClick={() => router.push(`/app/attendance/records/${record.id}`)} style={{ cursor: 'pointer' }}>
                             <div className="lead" style={{ background: yes ? 'var(--brand-050)' : 'var(--danger-050)' }}>{yes ? '✅' : '✖️'}</div>
                             <div className="rc">
                                 <b>{yes ? 'Có mặt' : record.response === 'no' ? 'Vắng' : 'Chưa phản hồi'} · {record.session_type === 'match' ? 'Trận đấu' : 'Buổi tập'}</b>
@@ -234,21 +235,21 @@ export default function AttendancePage() {
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
 
             {/* Mobile header — matches mockup M.attend */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div className="eyebrow">Điểm danh</div>
                 <h1 className="sec-title" style={{ fontSize: 22, marginTop: 4 }}>Buổi tập &amp; thi đấu</h1>
-            </div>
+            </Viewport>
 
             {/* Desktop header — matches mockup D.attend .page-h */}
-            <div className="hidden md:block page-h">
+            <Viewport only="desktop" className="page-h">
                 <h1>Điểm danh</h1>
                 <p>Buổi tập &amp; thi đấu của {team?.name || 'đội bóng'}.</p>
-            </div>
+            </Viewport>
 
             {errorEl}
 
             {/* Mobile layout — matches mockup M.attend: tiles, checkin, pills, sessions, recent */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {tilesEl}
                     {checkinEl}
@@ -257,10 +258,10 @@ export default function AttendancePage() {
                     {recentRecordsEl}
                     {createButtonEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Desktop layout — matches mockup D.attend, with "Buổi đang mở" and "Lịch sử các buổi tập" aligned on the same row */}
-            <div className="hidden md:block">
+            <Viewport only="desktop">
                 <div className="dgrid">
                     {pillsEl}
                     {tilesEl}
@@ -271,7 +272,7 @@ export default function AttendancePage() {
                     {recentRecordsEl}
                     {createButtonEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Session Form Modal */}
             {showForm && (

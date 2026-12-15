@@ -23,8 +23,8 @@ const G = {
     glassBorder: '#E7ECF3',
     accent: '#12B76A',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
     red: '#F04438',
 }
 
@@ -43,7 +43,7 @@ const inputStyle: React.CSSProperties = {
 const labelStyle: React.CSSProperties = {
     display: 'block',
     marginBottom: '6px',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.09em',
@@ -134,7 +134,7 @@ export const SessionForm: React.FC<SessionFormProps> = ({ onSubmit, isLoading = 
                     <input type="datetime-local" value={formData.session_date}
                         onChange={(e) => setFormData({ ...formData, session_date: e.target.value })}
                         style={{ ...inputStyle, borderColor: errors.session_date ? G.red : G.glassBorder }} />
-                    {errors.session_date && <p style={{ fontSize: '11px', color: G.red, margin: '3px 0 0 2px' }}>{errors.session_date}</p>}
+                    {errors.session_date && <p style={{ fontSize: '12px', color: G.red, margin: '3px 0 0 2px' }}>{errors.session_date}</p>}
                 </div>
                 <div style={{ flex: 1 }}>
                     <label style={labelStyle}>Hạn chót điểm danh <span style={{ color: G.red }}>*</span></label>
@@ -142,9 +142,9 @@ export const SessionForm: React.FC<SessionFormProps> = ({ onSubmit, isLoading = 
                         onChange={(e) => setFormData({ ...formData, check_in_deadline: e.target.value })}
                         style={{ ...inputStyle, borderColor: errors.check_in_deadline ? G.red : G.glassBorder }} />
                     {errors.check_in_deadline
-                        ? <p style={{ fontSize: '11px', color: G.red, margin: '3px 0 0 2px' }}>{errors.check_in_deadline}</p>
+                        ? <p style={{ fontSize: '12px', color: G.red, margin: '3px 0 0 2px' }}>{errors.check_in_deadline}</p>
                         : minutesBefore !== null && minutesBefore > 0 &&
-                            <p style={{ fontSize: '11px', color: G.accent, margin: '3px 0 0 2px' }}>
+                            <p style={{ fontSize: '12px', color: G.accent, margin: '3px 0 0 2px' }}>
                                 Trước {minutesBefore >= 60 ? `${Math.round(minutesBefore / 60)} tiếng` : `${minutesBefore} phút`}
                             </p>
                     }

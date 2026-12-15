@@ -14,8 +14,8 @@ const G = {
     yellow: '#F5A623',
     yellowDim: 'rgba(245,166,35,0.12)',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
 }
 
 const STATUS_LABEL: Record<MatchPerformance['status'], string> = {
@@ -188,20 +188,20 @@ export default function MatchPerformancePanel({
                     <div style={{ marginBottom: '16px', paddingBottom: '16px', borderBottom: `1px solid ${G.glassBorder}` }}>
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', marginBottom: '10px' }}>
                             <div style={{ flex: 1 }}>
-                                <label style={{ fontSize: '11px', color: G.t3, display: 'block', marginBottom: '4px' }}>Bàn thắng</label>
+                                <label style={{ fontSize: '12px', color: G.t3, display: 'block', marginBottom: '4px' }}>Bàn thắng</label>
                                 <input type="number" min={0} value={myGoals}
                                     onChange={e => setMyGoals(e.target.value)}
                                     style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box' }} />
                             </div>
                             <div style={{ flex: 1 }}>
-                                <label style={{ fontSize: '11px', color: G.t3, display: 'block', marginBottom: '4px' }}>Kiến tạo</label>
+                                <label style={{ fontSize: '12px', color: G.t3, display: 'block', marginBottom: '4px' }}>Kiến tạo</label>
                                 <input type="number" min={0} value={myAssists}
                                     onChange={e => setMyAssists(e.target.value)}
                                     style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box' }} />
                             </div>
                             {myEntry && (
                                 <span style={{
-                                    fontSize: '11px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', whiteSpace: 'nowrap',
+                                    fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', whiteSpace: 'nowrap',
                                     background: STATUS_COLOR[myEntry.status].bg, color: STATUS_COLOR[myEntry.status].fg,
                                     border: `1px solid ${STATUS_COLOR[myEntry.status].border}`,
                                 }}>{STATUS_LABEL[myEntry.status]}</span>
@@ -233,7 +233,7 @@ export default function MatchPerformancePanel({
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                                     <span style={{
-                                        fontSize: '11px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
+                                        fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
                                         background: STATUS_COLOR[p.status].bg, color: STATUS_COLOR[p.status].fg,
                                         border: `1px solid ${STATUS_COLOR[p.status].border}`,
                                     }}>{STATUS_LABEL[p.status]}</span>
@@ -241,12 +241,12 @@ export default function MatchPerformancePanel({
                                         <>
                                             <button disabled={reviewingId === p.user_id}
                                                 onClick={() => handleReview(p.user_id, 'approved', p.goals, p.assists)}
-                                                style={{ fontSize: '11px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', cursor: 'pointer', background: G.accentDim, color: G.accent, border: `1px solid rgba(18,183,106,0.25)` }}>
+                                                style={{ fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', cursor: 'pointer', background: G.accentDim, color: G.accent, border: `1px solid rgba(18,183,106,0.25)` }}>
                                                 Duyệt
                                             </button>
                                             <button disabled={reviewingId === p.user_id}
                                                 onClick={() => handleReview(p.user_id, 'rejected', p.goals, p.assists)}
-                                                style={{ fontSize: '11px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', cursor: 'pointer', background: G.redDim, color: G.red, border: `1px solid rgba(240,68,56,0.2)` }}>
+                                                style={{ fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', cursor: 'pointer', background: G.redDim, color: G.red, border: `1px solid rgba(240,68,56,0.2)` }}>
                                                 Từ chối
                                             </button>
                                         </>
@@ -261,7 +261,7 @@ export default function MatchPerformancePanel({
             {motm && (
                 <div style={{ background: G.glass, border: `1px solid ${G.glassBorder}`, borderRadius: '20px', padding: '20px' }}>
                     <p style={{ fontSize: '13px', fontWeight: 600, color: G.t2, textTransform: 'uppercase', letterSpacing: '0.08em', margin: '0 0 4px' }}>
-                        Man of the Match
+                        Cầu thủ xuất sắc nhất trận
                     </p>
                     <p style={{ fontSize: '12px', color: G.t3, margin: '0 0 14px' }}>
                         {motm.closed ? 'Đã đóng bình chọn' : `Còn khoảng ${hoursLeft} giờ để bình chọn`}
@@ -289,7 +289,7 @@ export default function MatchPerformancePanel({
                                         </div>
                                         {!motm.closed && !isMe && (
                                             <button disabled={votingId !== null || isMine} onClick={() => handleVote(c.user_id)} style={{
-                                                fontSize: '11px', fontWeight: 600, padding: '4px 12px', borderRadius: '20px', cursor: isMine ? 'default' : 'pointer',
+                                                fontSize: '12px', fontWeight: 600, padding: '4px 12px', borderRadius: '20px', cursor: isMine ? 'default' : 'pointer',
                                                 background: isMine ? G.accent : G.accentDim, color: isMine ? '#fff' : G.accent,
                                                 border: `1px solid rgba(18,183,106,0.25)`,
                                             }}>{isMine ? 'Đã chọn' : 'Bình chọn'}</button>

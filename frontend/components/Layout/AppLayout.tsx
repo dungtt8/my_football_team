@@ -37,6 +37,19 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
         return () => window.removeEventListener('resize', checkDesktop)
     }, [])
 
+    // Make role="button" elements (non-native clickable rows) work with Enter / Space
+    React.useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            const el = e.target as HTMLElement
+            if ((e.key === 'Enter' || e.key === ' ') && el?.getAttribute?.('role') === 'button' && el.tagName !== 'BUTTON') {
+                e.preventDefault()
+                el.click()
+            }
+        }
+        document.addEventListener('keydown', onKey)
+        return () => document.removeEventListener('keydown', onKey)
+    }, [])
+
     // Expose the sidebar's width as a CSS variable so full-screen modals
     // (position: fixed, rendered from anywhere in the app) can center
     // themselves in the content area instead of the whole viewport.

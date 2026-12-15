@@ -193,7 +193,7 @@ export default function AdminPage() {
             {/* Stat tiles */}
             <div className="tiles">
                 <div className="tile">
-                    <div className="n" style={{ color: 'var(--accent)' }}>{pending.length + campaignPending.length}</div>
+                    <div className="n" style={{ color: 'var(--accent-ink)' }}>{pending.length + campaignPending.length}</div>
                     <div className="l">Chờ duyệt</div>
                 </div>
                 <div className="tile">
@@ -326,7 +326,7 @@ export default function AdminPage() {
                                             onChange={(e) => setApproveAmounts((prev) => ({ ...prev, [key]: e.target.value }))}
                                             title="Số tiền duyệt cho thành viên này"
                                             style={{
-                                                width: 88, padding: '7px 8px', fontSize: 12.5, fontWeight: 600,
+                                                width: 88, padding: '7px 8px', fontSize: 13, fontWeight: 600,
                                                 border: '1.5px solid var(--line)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)',
                                             }}
                                         />

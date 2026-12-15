@@ -43,7 +43,6 @@ function LoginFormContent() {
                 throw new Error('Mật khẩu phải có ít nhất 8 ký tự')
             }
 
-            console.log('[Login] Starting phone authentication...')
 
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
             const response = await fetch(`${apiUrl}/auth/phone/login`, {
@@ -53,17 +52,15 @@ function LoginFormContent() {
             })
 
             const data = await response.json()
-            console.log('[Login] API Response:', { status: response.status, hasToken: !!data.token, hasUser: !!data.user })
 
             if (!response.ok) {
-                throw new Error(data.error || 'Login failed')
+                throw new Error(data.error || 'Đăng nhập thất bại')
             }
 
             if (!data.token || !data.user) {
-                throw new Error('Invalid response: missing token or user')
+                throw new Error('Phản hồi không hợp lệ từ máy chủ')
             }
 
-            console.log('[Login] Setting auth data...')
             // Claim the redirect before setAuthData flips isAuthenticated, so the
             // auto-redirect effect stands down and only the push below runs.
             manualRedirect.current = true
@@ -78,24 +75,20 @@ function LoginFormContent() {
             // Pass teams array if available from login response
             setAuthData(data.token, data.user, data.team ?? null, data.user.role, data.teams || [])
 
-            console.log('[Login] Auth data set, redirecting...')
             try {
                 let targetUrl = '/'
 
                 // Priority 1: If user doesn't have team → go to onboarding
                 if (data.has_team === false) {
                     targetUrl = '/onboarding'
-                    console.log('[Login] User has no team, redirecting to onboarding')
                 } else {
                     // Priority 2: If there's a redirect param → use it
                     const redirect = searchParams.get('redirect') || searchParams.get('from')
                     if (redirect && redirect !== '/login') {
                         targetUrl = redirect
-                        console.log('[Login] Using redirect param:', targetUrl)
                     }
                 }
 
-                console.log('[Login] Final redirect to:', targetUrl)
                 router.push(targetUrl)
             } catch (redirectErr) {
                 console.error('[Login] Redirect error:', redirectErr)
@@ -103,7 +96,7 @@ function LoginFormContent() {
                 setIsPhoneLoading(false)
             }
         } catch (err) {
-            const message = err instanceof Error ? err.message : 'Login failed'
+            const message = err instanceof Error ? err.message : 'Đăng nhập thất bại'
             console.error('[Login] Error:', message, err)
             setError(message)
             setIsPhoneLoading(false)
@@ -273,7 +266,7 @@ function LoginFormContent() {
                 </p>
 
                 {/* Footer */}
-                <p className="text-center text-[11px]" style={{ color: 'var(--ink-4)', marginTop: '24px' }}>
+                <p className="text-center text-xs" style={{ color: 'var(--ink-4)', marginTop: '24px' }}>
                     <a
                         href="/gioi-thieu.html"
                         target="_blank"

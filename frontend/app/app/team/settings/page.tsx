@@ -10,7 +10,7 @@ const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
     accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)',
     blue: '#2E7CF6', blueDim: 'rgba(46,124,246,0.12)',
-    t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
     red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
 }
 
@@ -611,7 +611,7 @@ export default function TeamSettingsPage() {
 
                         {/* Fund Section */}
                         <div style={{ paddingTop: '8px', borderTop: `1px solid ${G.glassBorder}`, marginTop: '4px' }}>
-                            <p style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', color: G.t3, margin: '0 0 12px 0' }}>Thông tin tài khoản quỹ</p>
+                            <p style={{ fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', color: G.t3, margin: '0 0 12px 0' }}>Thông tin tài khoản quỹ</p>
                         </div>
 
                         <div style={{
@@ -761,7 +761,7 @@ export default function TeamSettingsPage() {
                         opacity: isOwner ? 1 : 0.6,
                     }
                     const labelStyle: React.CSSProperties = {
-                        display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: 600,
+                        display: 'block', marginBottom: '6px', fontSize: '12px', fontWeight: 600,
                         textTransform: 'uppercase', letterSpacing: '0.09em', color: G.t3,
                     }
                     const DAY_OPTIONS = [

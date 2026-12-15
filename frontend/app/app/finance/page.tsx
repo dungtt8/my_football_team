@@ -10,12 +10,13 @@ import { PaymentQRDisplay } from '@/components/Finance/PaymentQRDisplay'
 import { QRCodeSettings } from '@/components/Finance/QRCodeSettings'
 import MonthlyFundChart from '@/components/Finance/MonthlyFundChart'
 import ExpenseCalendar from '@/components/Finance/ExpenseCalendar'
+import { Viewport } from '@/components/Common/Viewport'
 
 const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
     accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)',
     red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
-    t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 export default function FinancePage() {
@@ -202,16 +203,16 @@ export default function FinancePage() {
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
 
             {/* Mobile header — matches mockup M.finance */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div className="eyebrow">Tài chính đội</div>
                 <div className="sec-title" style={{ fontSize: 22, marginTop: 4 }}>Minh bạch thu chi</div>
-            </div>
+            </Viewport>
 
             {/* Desktop header — matches mockup D.finance .page-h */}
-            <div className="hidden md:block page-h">
+            <Viewport only="desktop" className="page-h">
                 <h1>Tài chính đội</h1>
                 <p>Thu chi minh bạch — mọi thành viên đều xem được.</p>
-            </div>
+            </Viewport>
 
             {/* Payment QR Display - Show when payment deadline is active */}
             <PaymentQRDisplay />
@@ -220,7 +221,7 @@ export default function FinancePage() {
             {role === 'owner' && <QRCodeSettings isOwner={role === 'owner'} />}
 
             {/* Mobile layout — matches mockup M.finance: hero, approvals, expense calendar */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {heroEl}
                     <MonthlyFundChart data={monthlySummary} />
@@ -229,10 +230,10 @@ export default function FinancePage() {
                     {reportButtonEl}
                     {createButtonEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Desktop layout — matches mockup D.finance: 3 stat cards, then full-width transactions */}
-            <div className="hidden md:block">
+            <Viewport only="desktop">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {statCardsEl}
                     <MonthlyFundChart data={monthlySummary} />
@@ -241,7 +242,7 @@ export default function FinancePage() {
                     {reportButtonEl}
                     {createButtonEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Submit expense modal */}
             {showForm && (
@@ -256,7 +257,7 @@ export default function FinancePage() {
                         {/* Header */}
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 20px 16px', flexShrink: 0 }}>
                             <div>
-                                <p style={{ margin: 0, fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#F5A623' }}>Chi tiêu</p>
+                                <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#F5A623' }}>Chi tiêu</p>
                                 <h2 style={{ margin: '2px 0 0', fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1 }}>Báo cáo khoản chi</h2>
                             </div>
                             <button onClick={() => setShowForm(false)} style={{ width: '34px', height: '34px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, background: G.glass, color: G.t2, cursor: 'pointer', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>

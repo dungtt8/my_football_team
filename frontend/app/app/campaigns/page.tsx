@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useCampaign, Campaign, CampaignReport } from '@/hooks/useCampaign'
 import { useToast } from '@/hooks/useToast'
 import { CampaignForm } from '@/components/Campaign/CampaignForm'
+import { Viewport } from '@/components/Common/Viewport'
 
 type CampaignFormData = { name: string; amount_per_member: number; deadline?: string; description?: string }
 
@@ -107,7 +108,7 @@ export default function CampaignsPage() {
                     const unpaid = needsToPay(c)
 
                     return (
-                        <div key={c.id} className="card pad" style={{ marginBottom: 12, cursor: 'pointer' }} onClick={() => goDetail(c.id)}>
+                        <div role="button" tabIndex={0} key={c.id} className="card pad" style={{ marginBottom: 12, cursor: 'pointer' }} onClick={() => goDetail(c.id)}>
                             <div className="prog-head">
                                 <b style={{ fontFamily: 'var(--font-head)', fontSize: 15 }}>{c.name}</b>
                                 {unpaid
@@ -155,29 +156,29 @@ export default function CampaignsPage() {
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
 
             {/* Mobile header — matches mockup M.collect */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div className="eyebrow">Khoản thu</div>
                 <div className="sec-title" style={{ fontSize: 22, marginTop: 4 }}>Đóng quỹ &amp; chiến dịch</div>
-            </div>
+            </Viewport>
 
             {/* Desktop header — matches mockup D.collect .page-h */}
-            <div className="hidden md:block page-h">
+            <Viewport only="desktop" className="page-h">
                 <h1>Khoản thu &amp; chiến dịch</h1>
                 <p>Theo dõi các khoản đóng góp của bạn và tiến độ chung.</p>
-            </div>
+            </Viewport>
 
             {/* Mobile layout — matches mockup M.collect: highlight, running campaigns, history */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {highlightEl}
                     {runningCampaignsEl}
                     {historyEl}
                     {createButtonEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Desktop layout — matches mockup D.collect: highlight+running (left) | history (right) */}
-            <div className="hidden md:block">
+            <Viewport only="desktop">
                 <div className="dgrid">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                         {highlightEl}
@@ -188,7 +189,7 @@ export default function CampaignsPage() {
                         {createButtonEl}
                     </div>
                 </div>
-            </div>
+            </Viewport>
 
             {/* Create modal */}
             {showForm && (

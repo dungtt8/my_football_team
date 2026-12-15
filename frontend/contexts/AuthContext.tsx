@@ -176,7 +176,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             // Set auth cookie for middleware verification
             try {
                 setAuthCookie(token)
-                console.log('[AuthContext] Auth cookie set successfully')
             } catch (cookieErr) {
                 console.error('[AuthContext] Failed to set auth cookie:', cookieErr)
                 // Continue anyway - localStorage will work as fallback
@@ -186,7 +185,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             setTeam(teamData)
             setRole(userRole)
             setAllTeams(teams)
-            console.log('[AuthContext] Auth data updated successfully')
         } catch (err) {
             console.error('[AuthContext] setAuthData error:', err)
             throw err

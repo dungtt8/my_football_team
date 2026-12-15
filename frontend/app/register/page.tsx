@@ -50,7 +50,7 @@ function RegisterFormContent() {
             }
 
             if (!data.token || !data.user) {
-                throw new Error('Invalid response: missing token or user')
+                throw new Error('Phản hồi không hợp lệ từ máy chủ')
             }
 
             setAuthData(data.token, data.user, data.team ?? null, data.user.role, data.teams || [])
@@ -275,7 +275,7 @@ function RegisterFormContent() {
                 </p>
 
                 {/* Footer */}
-                <p className="text-center text-[11px]" style={{ color: 'var(--ink-4)', marginTop: '24px' }}>
+                <p className="text-center text-xs" style={{ color: 'var(--ink-4)', marginTop: '24px' }}>
                     © {new Date().getFullYear()} My Football Team · Bản quyền thuộc về{' '}
                     <a
                         href="https://revonexus.net"

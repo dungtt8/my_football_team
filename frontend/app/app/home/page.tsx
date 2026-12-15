@@ -8,6 +8,7 @@ import { useCheckin, ActiveCheckIn } from '@/hooks/useCheckin'
 import { useCampaign, Campaign, CampaignAssignment } from '@/hooks/useCampaign'
 import { useApi } from '@/hooks/useApi'
 import { useToast } from '@/hooks/useToast'
+import { Viewport } from '@/components/Common/Viewport'
 
 const greeting = () => {
     const h = new Date().getHours()
@@ -174,7 +175,7 @@ export default function HomePage() {
     return (
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
             {/* Mobile: hero greeting card (hidden on desktop, matches mockup Mobile screen) */}
-            <div className="hero md:hidden">
+            <Viewport only="mobile" className="hero">
                 <div className="pitch-lines" />
                 <div className="hero-row">
                     <div>
@@ -188,10 +189,10 @@ export default function HomePage() {
                     <div className="hstat"><div className="n">{stats?.rank ? `#${stats.rank}` : '—'}</div><div className="l">Xếp hạng</div></div>
                     <div className="hstat"><div className="n">{attendancePct != null ? `${attendancePct}%` : '—'}</div><div className="l">Chuyên cần</div></div>
                 </div>
-            </div>
+            </Viewport>
 
             {/* Desktop: page title + 3 stat cards (hidden on mobile, matches mockup Desktop D.home) */}
-            <div className="hidden md:block">
+            <Viewport only="desktop">
                 <div className="page-h">
                     <h1>{greeting()}, <span style={{ color: '#f1800f' }}>{displayName}</span> 👋</h1>
                     <p>Đây là tổng quan hoạt động của bạn tại {team?.name || 'đội bóng'}.</p>
@@ -200,20 +201,20 @@ export default function HomePage() {
                     <div className="card pad">
                         <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--brand-050)', color: 'var(--brand-600)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}>🏆</div>
                         <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26 }}>{stats?.total_points ?? '—'} <span style={{ fontFamily: 'var(--font-body)', fontWeight: 600, fontSize: 13, color: 'var(--brand-600)' }}>điểm</span></div>
-                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Xếp hạng {stats?.rank ? `#${stats.rank}` : '—'}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Xếp hạng {stats?.rank ? `#${stats.rank}` : '—'}</div>
                     </div>
                     <div className="card pad">
                         <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--blue-050)', color: 'var(--blue)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}>📅</div>
                         <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26 }}>{attendancePct != null ? `${attendancePct}%` : '—'}</div>
-                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Chuyên cần{stats?.attended != null && stats?.total ? ` · ${stats.attended}/${stats.total} buổi` : ''}</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Chuyên cần{stats?.attended != null && stats?.total ? ` · ${stats.attended}/${stats.total} buổi` : ''}</div>
                     </div>
                     <div className="card pad" style={unpaid > 0 ? { border: '1.5px solid var(--danger)', background: 'linear-gradient(180deg,var(--danger-050),#fff)' } : undefined}>
                         <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: unpaid > 0 ? 'var(--danger)' : 'var(--brand-050)', color: unpaid > 0 ? '#fff' : 'var(--brand-600)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}>💳</div>
                         <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26, color: unpaid > 0 ? 'var(--danger)' : undefined }}>{unpaid}</div>
-                        <div style={{ fontSize: 11, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Khoản thu chưa đóng</div>
+                        <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Khoản thu chưa đóng</div>
                     </div>
                 </div>
-            </div>
+            </Viewport>
 
             {/* Desktop: two-column split (matches redesign-mockup.html .dgrid) — checkin + upcoming left, leaderboard right. Stacks to one column on mobile via CSS. */}
             <div className="dgrid">
@@ -332,32 +333,32 @@ export default function HomePage() {
                     )}
 
                     {/* Quick access tiles — mobile only, replaced by the 3 stat cards above on desktop */}
-                    <div className="md:hidden">
+                    <Viewport only="mobile">
                         <div className="sec-title" style={{ marginBottom: 12 }}>Truy cập nhanh</div>
                         <div className="tiles">
-                            <div className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/campaigns')}>
+                            <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/campaigns')}>
                                 <div className="ic" style={{ background: 'var(--danger-050)', color: 'var(--danger)' }}>💳</div>
                                 <div className="n" style={{ fontSize: 16 }}>{unpaid} khoản</div>
                                 <div className="l">Chưa đóng</div>
                             </div>
-                            <div className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance/leaderboard')}>
+                            <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance/leaderboard')}>
                                 <div className="ic" style={{ background: '#FEF6E7', color: 'var(--gold)' }}>🏆</div>
                                 <div className="n" style={{ fontSize: 16 }}>{stats?.rank ? `Hạng ${stats.rank}` : '—'}</div>
                                 <div className="l">BXH đội</div>
                             </div>
-                            <div className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance')}>
+                            <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance')}>
                                 <div className="ic" style={{ background: 'var(--brand-050)', color: 'var(--brand-600)' }}>📅</div>
                                 <div className="n" style={{ fontSize: 16 }}>{weekCount} buổi</div>
                                 <div className="l">Tuần này</div>
                             </div>
                         </div>
-                    </div>
+                    </Viewport>
 
                     {/* Upcoming sessions */}
                     {upcoming.length > 0 && (
                         <div className="card">
                             <div className="pad" style={{ paddingBottom: 6 }}>
-                                <div className="sec-title">Sắp diễn ra<a onClick={() => router.push('/app/attendance')}>Xem tất cả</a></div>
+                                <div className="sec-title">Sắp diễn ra<a role="button" tabIndex={0} onClick={() => router.push('/app/attendance')}>Xem tất cả</a></div>
                             </div>
                             {upcoming.map(s => (
                                 <div className="row" key={s.id}>
@@ -379,7 +380,7 @@ export default function HomePage() {
                 {leaderboard.length > 0 && (
                     <div className="card">
                         <div className="pad" style={{ paddingBottom: 6 }}>
-                            <div className="sec-title">Top chuyên cần<a onClick={() => router.push('/app/attendance/leaderboard')}>Xem tất cả</a></div>
+                            <div className="sec-title">Top chuyên cần<a role="button" tabIndex={0} onClick={() => router.push('/app/attendance/leaderboard')}>Xem tất cả</a></div>
                         </div>
                         {leaderboard.slice(0, 3).map((e, i) => {
                             const isMe = String(e.user_id || e.userId) === String(user?.id)
