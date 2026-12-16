@@ -124,6 +124,21 @@ export class TasksService {
     }
   }
 
+  // ── attendance.motm-vote-reminder — every 5 minutes ────────────────────────
+  @Cron('*/5 * * * *', UTC)
+  async motmVoteReminder(): Promise<void> {
+    try {
+      const result = await this.notification.sendMotmVoteReminders();
+      if (result.sessions > 0) {
+        logger.info('[cron] attendance.motm-vote-reminder completed', { result });
+      }
+    } catch (error: any) {
+      logger.error('[cron] attendance.motm-vote-reminder failed', {
+        error: error.message,
+      });
+    }
+  }
+
   // ── members.birthday-notifications — daily 17:00 UTC (00:00 Vietnam) ────────
   @Cron('0 17 * * *', UTC)
   async birthdayNotifications(): Promise<void> {

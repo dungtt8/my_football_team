@@ -76,6 +76,13 @@ const templates = {
     `Bạn đã tham gia trận này nhưng chưa cập nhật thành tích. ` +
     `Vui lòng vào ứng dụng nhập số bàn thắng và kiến tạo của bạn.`,
 
+    MOTM_VOTE_REMINDER: (p) =>
+      `BÌNH CHỌN MOTM\n` +
+      `Trận ${p.session_time}\n` +
+      `Địa điểm: ${p.location}\n\n` +
+      `Bạn chưa bình chọn Cầu thủ xuất sắc nhất trận (còn khoảng ${p.hours_left} giờ).\n` +
+      `Bình chọn tại: ${p.link}`,
+
     MATCH_ATTENDANCE_SUMMARY: (p) =>
     `THỐNG KÊ TRẬN ĐẤU (còn 2 tiếng)\n` +
     `Giờ đá: ${p.session_time}\n` +

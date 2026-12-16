@@ -402,6 +402,59 @@ class NotificationService {
   }
 
   /**
+   * ~12 hours after a match starts (halfway through the 24h MOTM window), remind
+   * attending members who have not voted yet. Stateless like the other reminders.
+   */
+  async sendMotmVoteReminders() {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(Math.floor((Date.now() - 12 * 60 * 60 * 1000) / SLICE) * SLICE);
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await db('attendance_sessions')
+      .where({ session_type: 'match' })
+      .whereNot('status', 'cancelled')
+      .where('session_date', '>=', start)
+      .where('session_date', '<', end);
+
+    const baseUrl = process.env.FRONTEND_URL || 'https://myteam.revonexus.net';
+    let sent = 0;
+    for (const session of sessions) {
+      const members = await getTeamUsers(session.team_id, { status: 'active' });
+      const yesRows = await db('attendance_checkins')
+        .where({ session_id: session.id, response: 'yes' }).select('user_id');
+      const voteRows = await db('motm_votes')
+        .where({ session_id: session.id }).select('voter_id');
+      const attending = new Set(yesRows.map(r => String(r.user_id)));
+      const voted = new Set(voteRows.map(r => String(r.voter_id)));
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh'
+        }),
+        location: session.location || 'TBD',
+        hours_left: 12,
+        link: `${baseUrl}/app/attendance/sessions/${session.id}`
+      };
+
+      for (const member of members) {
+        const id = String(member.id);
+        if (!member.zalo_user_id || !attending.has(id) || voted.has(id)) continue;
+        try {
+          await this.sendZaloMessage(member.zalo_user_id, 'MOTM_VOTE_REMINDER', params);
+          sent++;
+          await sleep(150);
+        } catch (error) {
+          logger.error('Failed to send MOTM vote reminder', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  /**
    * Announce today's birthdays (Vietnam time) to every active member of each
    * team, and send a greeting to the birthday person.
    */

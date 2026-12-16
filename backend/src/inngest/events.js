@@ -234,6 +234,26 @@ const postMatchPerformanceScheduledJob = inngest.createFunction(
 );
 
 /**
+ * MOTM Vote Reminder Scheduled Job
+ * Runs every 5 minutes; ~12 hours after a match starts, reminds attending
+ * members who have not voted for MOTM yet.
+ */
+const motmVoteReminderScheduledJob = inngest.createFunction(
+  { id: 'attendance.motm-vote-reminder' },
+  { cron: '*/5 * * * *' },
+  async ({ step }) => {
+    const notificationService = require('../services/notificationService');
+    const result = await step.run('send-motm-vote-reminders', async () => {
+      return await notificationService.sendMotmVoteReminders();
+    });
+    if (result.sessions > 0) {
+      logger.info('[cron] attendance.motm-vote-reminder completed', { result });
+    }
+    return result;
+  }
+);
+
+/**
  * Birthday Notification Scheduled Job
  * Runs daily at 17:00 UTC (00:00 Vietnam); announces birthdays to team members.
  */
@@ -272,5 +292,6 @@ module.exports = {
   checkInNotificationScheduledJob,
   preMatchSummaryScheduledJob,
   postMatchPerformanceScheduledJob,
+  motmVoteReminderScheduledJob,
   birthdayNotificationScheduledJob,
 };
