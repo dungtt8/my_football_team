@@ -176,16 +176,16 @@ async function setMatchResult(sessionId, teamId, reviewerId, { home_score, away_
     return updated;
 }
 
-const MOTM_WINDOW_MS = 24 * 60 * 60 * 1000;
+const { motmDeadline } = require('../utils/motm');
 
 /**
  * MOTM voting state for a match session: candidates (members who checked in
- * 'yes') with vote counts, the caller's vote, deadline (match time + 24h)
+ * 'yes') with vote counts, the caller's vote, deadline (19:00 VN time the day after the match)
  * and the winner(s) once voting is closed.
  */
 async function getMotm(sessionId, userId, teamId) {
     const session = await getMatchSessionOrThrow(sessionId, teamId);
-    const deadline = new Date(new Date(session.session_date).getTime() + MOTM_WINDOW_MS);
+    const deadline = motmDeadline(session.session_date);
     const closed = Date.now() > deadline.getTime();
 
     const candidates = await db('attendance_checkins as c')
@@ -214,7 +214,7 @@ async function getMotm(sessionId, userId, teamId) {
 /** Manager-triggered Zalo reminder to attending members who have not voted yet. */
 async function remindMotm(sessionId, teamId) {
     const session = await getMatchSessionOrThrow(sessionId, teamId);
-    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS)
+    if (Date.now() > motmDeadline(session.session_date).getTime())
         throw new ValidationError('MOTM voting is closed');
     const notificationService = require('./notificationService'); // lazy: avoid circular require
     const r = await notificationService.remindMotmForSession(session);
@@ -224,8 +224,8 @@ async function remindMotm(sessionId, teamId) {
 /** Cast or change the caller's MOTM vote until the deadline. */
 async function voteMotm(sessionId, voterId, teamId, candidateId) {
     const session = await getMatchSessionOrThrow(sessionId, teamId);
-    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS)
-        throw new ValidationError('Voting has closed (24h after the match)');
+    if (Date.now() > motmDeadline(session.session_date).getTime())
+        throw new ValidationError('Voting has closed (7pm the day after the match)');
     if (String(candidateId) === String(voterId))
         throw new ValidationError('You cannot vote for yourself');
 

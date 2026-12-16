@@ -4,6 +4,7 @@ import { ZaloService } from '../zalo/zalo.service';
 import { TeamUsersService } from '../../common/services/team-users.service';
 import logger from '../../common/utils/logger';
 import { bi, toNum, currentMonthString } from '../../common/utils/helpers';
+import { motmDeadline } from '../../common/utils/motm';
 import { buildTextFromTemplate } from '../../common/utils/zalo-templates';
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -390,7 +391,7 @@ export class NotificationService {
   }
 
   /**
-   * ~12 hours after a match starts (halfway through the 24h MOTM window), remind
+   * ~12 hours after a match starts (well before the 19:00 next-day MOTM deadline), remind
    * attending members who have not voted yet. Stateless like the other reminders.
    */
   async sendMotmVoteReminders(): Promise<{ sessions: number; sent: number }> {
@@ -434,7 +435,7 @@ export class NotificationService {
     ]);
     const attending = new Set(yesRecords.map((r: any) => String(r.user_id)));
     const voted = new Set(votes.map((r: any) => String(r.voter_id)));
-    const deadline = new Date(session.session_date).getTime() + 24 * 60 * 60 * 1000;
+    const deadline = motmDeadline(session.session_date).getTime();
     const params = {
       session_time: new Date(session.session_date).toLocaleString('vi-VN', {
         timeZone: 'Asia/Ho_Chi_Minh',

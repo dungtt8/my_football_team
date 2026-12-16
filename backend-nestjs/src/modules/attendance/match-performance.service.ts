@@ -3,11 +3,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { NotFoundError, ValidationError } from '../../common/errors/business-errors';
 import { bi, currentMonthString } from '../../common/utils/helpers';
 import { NotificationService } from '../notification/notification.service';
+import { motmDeadline } from '../../common/utils/motm';
 import logger from '../../common/utils/logger';
 
 const GOAL_POINTS = 2;
 const ASSIST_POINTS = 1;
-const MOTM_WINDOW_MS = 24 * 60 * 60 * 1000;
 const LEDGER_REASONS = [
   'match_performance',
   'match_performance_adjustment',
@@ -219,10 +219,10 @@ export class MatchPerformanceService {
     return rows[0];
   }
 
-  /** MOTM state: candidates (checked in 'yes') with votes, my vote, deadline (match + 24h), winners. */
+  /** MOTM state: candidates (checked in 'yes') with votes, my vote, deadline (19:00 VN time the day after the match), winners. */
   async getMotm(sessionId: any, userId: any, teamId: any) {
     const session = await this.assertMatchSession(sessionId, teamId);
-    const deadline = new Date(new Date(session.session_date).getTime() + MOTM_WINDOW_MS);
+    const deadline = motmDeadline(session.session_date);
     const closed = Date.now() > deadline.getTime();
 
     const rows = await this.prisma.raw<any[]>(
@@ -260,7 +260,7 @@ export class MatchPerformanceService {
   /** Manager-triggered Zalo reminder to attending members who have not voted yet. */
   async remindMotm(sessionId: any, teamId: any) {
     const session = await this.assertMatchSession(sessionId, teamId);
-    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS) {
+    if (Date.now() > motmDeadline(session.session_date).getTime()) {
       throw new ValidationError('MOTM voting is closed');
     }
     const r = await this.notification.remindMotmForSession(session);
@@ -270,8 +270,8 @@ export class MatchPerformanceService {
   /** Cast or change the caller's MOTM vote until the deadline. */
   async voteMotm(sessionId: any, voterId: any, teamId: any, candidateId: any) {
     const session = await this.assertMatchSession(sessionId, teamId);
-    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS) {
-      throw new ValidationError('Voting has closed (24h after the match)');
+    if (Date.now() > motmDeadline(session.session_date).getTime()) {
+      throw new ValidationError('Voting has closed (7pm the day after the match)');
     }
     if (String(candidateId) === String(voterId)) {
       throw new ValidationError('You cannot vote for yourself');

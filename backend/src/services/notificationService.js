@@ -3,6 +3,7 @@ const inngest = require('../config/inngest');
 const zaloService = require('./zaloService');
 const logger = require('../utils/logger');
 const { getTeamUsers } = require('../utils/teamUsers');
+const { motmDeadline } = require('../utils/motm');
 const { buildTextFromTemplate } = require('../templates/zaloTemplates');
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -402,7 +403,7 @@ class NotificationService {
   }
 
   /**
-   * ~12 hours after a match starts (halfway through the 24h MOTM window), remind
+   * ~12 hours after a match starts (well before the 19:00 next-day MOTM deadline), remind
    * attending members who have not voted yet. Stateless like the other reminders.
    */
   async sendMotmVoteReminders() {
@@ -436,7 +437,7 @@ class NotificationService {
       .where({ session_id: session.id }).select('voter_id');
     const attending = new Set(yesRows.map(r => String(r.user_id)));
     const voted = new Set(voteRows.map(r => String(r.voter_id)));
-    const deadline = new Date(session.session_date).getTime() + 24 * 60 * 60 * 1000;
+    const deadline = motmDeadline(session.session_date).getTime();
     const params = {
       session_time: new Date(session.session_date).toLocaleString('vi-VN', {
         timeZone: 'Asia/Ho_Chi_Minh'
