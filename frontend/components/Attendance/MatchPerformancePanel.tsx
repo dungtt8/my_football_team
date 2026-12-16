@@ -43,7 +43,7 @@ export default function MatchPerformancePanel({
     sessionId, isManager, currentUserId, myCheckinResponse,
     homeScore, awayScore, onResultUpdated,
 }: MatchPerformancePanelProps) {
-    const { getMatchPerformances, submitMyPerformance, reviewPerformance, setMatchResult, getMotm, voteMotm } = useAttendance()
+    const { getMatchPerformances, submitMyPerformance, reviewPerformance, setMatchResult, getMotm, voteMotm, remindMotm } = useAttendance()
     const { toast } = useToast()
 
     const [performances, setPerformances] = useState<MatchPerformance[]>([])
@@ -83,6 +83,19 @@ export default function MatchPerformancePanel({
             toast(e?.message || 'Lỗi khi bình chọn', 'error')
         } finally {
             setVotingId(null)
+        }
+    }
+
+    const [isReminding, setIsReminding] = useState(false)
+    const handleRemindMotm = async () => {
+        setIsReminding(true)
+        try {
+            const res = await remindMotm(sessionId)
+            toast(`Đã nhắc ${res?.successful ?? 0}/${res?.total ?? 0} thành viên chưa bình chọn`, 'success')
+        } catch (e: any) {
+            toast(e?.message || 'Lỗi khi gửi nhắc', 'error')
+        } finally {
+            setIsReminding(false)
         }
     }
 
@@ -298,6 +311,13 @@ export default function MatchPerformancePanel({
                                 )
                             })}
                         </div>
+                    )}
+                    {isManager && !motm.closed && motm.candidates.length > 0 && (
+                        <button disabled={isReminding} onClick={handleRemindMotm} style={{
+                            width: '100%', marginTop: '14px', padding: '12px', borderRadius: '14px', cursor: 'pointer',
+                            background: 'transparent', border: `1px solid ${G.glassBorder}`,
+                            color: G.t2, fontWeight: 600, fontSize: '14px', opacity: isReminding ? 0.6 : 1,
+                        }}>{isReminding ? 'Đang gửi...' : '🔔 Nhắc mọi người bình chọn MOTM'}</button>
                     )}
                 </div>
             )}

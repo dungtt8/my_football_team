@@ -211,6 +211,16 @@ async function getMotm(sessionId, userId, teamId) {
     };
 }
 
+/** Manager-triggered Zalo reminder to attending members who have not voted yet. */
+async function remindMotm(sessionId, teamId) {
+    const session = await getMatchSessionOrThrow(sessionId, teamId);
+    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS)
+        throw new ValidationError('MOTM voting is closed');
+    const notificationService = require('./notificationService'); // lazy: avoid circular require
+    const r = await notificationService.remindMotmForSession(session);
+    return { successful: r.sent, failed: r.failed, total: r.total };
+}
+
 /** Cast or change the caller's MOTM vote until the deadline. */
 async function voteMotm(sessionId, voterId, teamId, candidateId) {
     const session = await getMatchSessionOrThrow(sessionId, teamId);

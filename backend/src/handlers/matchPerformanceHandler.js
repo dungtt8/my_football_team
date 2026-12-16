@@ -107,4 +107,14 @@ const voteMotm = async (req, res) => {
     }
 };
 
-module.exports = { getMotm, voteMotm, listPerformances, submitMyPerformance, reviewPerformance, setMatchResult };
+/** POST /api/attendance/sessions/:id/motm/remind (managers) */
+const remindMotm = async (req, res) => {
+    try {
+        const result = await matchPerformanceService.remindMotm(req.params.id, req.team.id);
+        return res.json(result);
+    } catch (error) {
+        return handleError(error, req, res, { endpoint: 'POST /api/attendance/sessions/:id/motm/remind' });
+    }
+};
+
+module.exports = { remindMotm, getMotm, voteMotm, listPerformances, submitMyPerformance, reviewPerformance, setMatchResult };

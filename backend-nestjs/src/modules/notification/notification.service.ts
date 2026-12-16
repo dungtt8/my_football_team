@@ -408,48 +408,62 @@ export class NotificationService {
       },
     });
 
-    const baseUrl = process.env.FRONTEND_URL || 'https://myteam.revonexus.net';
     let sent = 0;
     for (const session of sessions) {
-      const [members, yesRecords, votes] = await Promise.all([
-        this.teamUsers.getTeamUsers(session.team_id, { status: 'active' }),
-        this.prisma.attendance_checkins.findMany({
-          where: { session_id: session.id, response: 'yes' },
-          select: { user_id: true },
-        }),
-        this.prisma.raw<any[]>(
-          'SELECT voter_id FROM motm_votes WHERE session_id = $1',
-          session.id,
-        ),
-      ]);
-      const attending = new Set(yesRecords.map((r: any) => String(r.user_id)));
-      const voted = new Set(votes.map((r: any) => String(r.voter_id)));
-      const params = {
-        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
-          timeZone: 'Asia/Ho_Chi_Minh',
-        }),
-        location: session.location || 'TBD',
-        hours_left: 12,
-        link: `${baseUrl}/app/attendance/sessions/${session.id}`,
-      };
-
-      for (const member of members) {
-        const id = String(member.id);
-        if (!member.zalo_user_id || !attending.has(id) || voted.has(id)) continue;
-        try {
-          await this.sendZaloMessage(member.zalo_user_id, 'MOTM_VOTE_REMINDER', params);
-          sent++;
-          await sleep(150);
-        } catch (error: any) {
-          logger.error('Failed to send MOTM vote reminder', {
-            member_id: member.id,
-            session_id: session.id,
-            error: error.message,
-          });
-        }
-      }
+      sent += (await this.remindMotmForSession(session)).sent;
     }
     return { sessions: sessions.length, sent };
+  }
+
+  /**
+   * Zalo reminder to attending members of one match who have not voted MOTM yet.
+   * Shared by the scheduled job and the manager's manual button.
+   */
+  async remindMotmForSession(session: any): Promise<{ sent: number; failed: number; total: number }> {
+    const baseUrl = process.env.FRONTEND_URL || 'https://myteam.revonexus.net';
+    const [members, yesRecords, votes] = await Promise.all([
+      this.teamUsers.getTeamUsers(session.team_id, { status: 'active' }),
+      this.prisma.attendance_checkins.findMany({
+        where: { session_id: session.id, response: 'yes' },
+        select: { user_id: true },
+      }),
+      this.prisma.raw<any[]>(
+        'SELECT voter_id FROM motm_votes WHERE session_id = $1',
+        session.id,
+      ),
+    ]);
+    const attending = new Set(yesRecords.map((r: any) => String(r.user_id)));
+    const voted = new Set(votes.map((r: any) => String(r.voter_id)));
+    const deadline = new Date(session.session_date).getTime() + 24 * 60 * 60 * 1000;
+    const params = {
+      session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }),
+      location: session.location || 'TBD',
+      hours_left: Math.max(1, Math.ceil((deadline - Date.now()) / 3600000)),
+      link: `${baseUrl}/app/attendance/sessions/${session.id}`,
+    };
+
+    const targets = members.filter(
+      (m: any) => m.zalo_user_id && attending.has(String(m.id)) && !voted.has(String(m.id)),
+    );
+    let sent = 0;
+    let failed = 0;
+    for (const member of targets) {
+      try {
+        await this.sendZaloMessage(member.zalo_user_id, 'MOTM_VOTE_REMINDER', params);
+        sent++;
+        await sleep(150);
+      } catch (error: any) {
+        failed++;
+        logger.error('Failed to send MOTM vote reminder', {
+          member_id: member.id,
+          session_id: session.id,
+          error: error.message,
+        });
+      }
+    }
+    return { sent, failed, total: targets.length };
   }
 
   /**

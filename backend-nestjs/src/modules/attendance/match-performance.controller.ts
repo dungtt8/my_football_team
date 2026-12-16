@@ -75,6 +75,13 @@ export class MatchPerformanceController {
     return this.performance.voteMotm(id, user.id, team.id, body.candidate_id);
   }
 
+  @Post(':id/motm/remind')
+  @HttpCode(200)
+  @Roles('co_manager', 'owner')
+  async remindMotm(@Param('id') id: string, @CurrentTeam() team: any) {
+    return this.performance.remindMotm(id, team.id);
+  }
+
   @Put(':id/result')
   @Roles('co_manager', 'owner')
   async setResult(

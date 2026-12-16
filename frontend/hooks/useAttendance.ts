@@ -257,6 +257,16 @@ export const useAttendance = () => {
         }
     }, [request])
 
+    const remindMotm = useCallback(async (id: string) => {
+        try {
+            setLocalError(null)
+            return await request<{ successful: number; failed: number; total: number }>(`/attendance/sessions/${id}/motm/remind`, 'POST')
+        } catch (err) {
+            const e = err instanceof Error ? err : new Error('Failed to send MOTM reminder')
+            setLocalError(e); throw e
+        }
+    }, [request])
+
     const setMatchResult = useCallback(async (id: string, data: { home_score: number; away_score: number }) => {
         try {
             setLocalError(null)
@@ -400,6 +410,7 @@ export const useAttendance = () => {
         setMatchResult,
         getMotm,
         voteMotm,
+        remindMotm,
         getActiveCheckin,
         respondToCheckin,
         managerRespondToCheckin,

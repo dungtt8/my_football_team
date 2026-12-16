@@ -182,6 +182,7 @@ app.post('/api/attendance/sessions/:id/performance', rbacMiddleware(['member', '
 app.patch('/api/attendance/sessions/:id/performance/:userId', rbacMiddleware(['co_manager', 'owner']), matchPerformanceHandler.reviewPerformance);
 app.put('/api/attendance/sessions/:id/result', rbacMiddleware(['co_manager', 'owner']), matchPerformanceHandler.setMatchResult);
 app.get('/api/attendance/sessions/:id/motm', rbacMiddleware(['member', 'co_manager', 'owner']), matchPerformanceHandler.getMotm);
+app.post('/api/attendance/sessions/:id/motm/remind', rbacMiddleware(['co_manager', 'owner']), matchPerformanceHandler.remindMotm);
 app.put('/api/attendance/sessions/:id/motm', rbacMiddleware(['member', 'co_manager', 'owner']), matchPerformanceHandler.voteMotm);
 
 // Team management routes (tenancy-scoped)

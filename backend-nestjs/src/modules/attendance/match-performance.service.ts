@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { NotFoundError, ValidationError } from '../../common/errors/business-errors';
 import { bi, currentMonthString } from '../../common/utils/helpers';
+import { NotificationService } from '../notification/notification.service';
 import logger from '../../common/utils/logger';
 
 const GOAL_POINTS = 2;
@@ -20,7 +21,10 @@ const LEDGER_REASONS = [
  */
 @Injectable()
 export class MatchPerformanceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notification: NotificationService,
+  ) {}
 
   private computePoints(goals: number, assists: number) {
     return goals * GOAL_POINTS + assists * ASSIST_POINTS;
@@ -251,6 +255,16 @@ export class MatchPerformanceService {
       winners,
       candidates,
     };
+  }
+
+  /** Manager-triggered Zalo reminder to attending members who have not voted yet. */
+  async remindMotm(sessionId: any, teamId: any) {
+    const session = await this.assertMatchSession(sessionId, teamId);
+    if (Date.now() > new Date(session.session_date).getTime() + MOTM_WINDOW_MS) {
+      throw new ValidationError('MOTM voting is closed');
+    }
+    const r = await this.notification.remindMotmForSession(session);
+    return { successful: r.sent, failed: r.failed, total: r.total };
   }
 
   /** Cast or change the caller's MOTM vote until the deadline. */
