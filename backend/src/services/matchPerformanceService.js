@@ -246,6 +246,7 @@ async function voteMotm(sessionId, voterId, teamId, candidateId) {
 module.exports = {
     getMotm,
     voteMotm,
+    remindMotm,
     computePoints,
     getPerformancesForSession,
     submitOwnPerformance,
