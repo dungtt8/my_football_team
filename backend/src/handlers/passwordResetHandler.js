@@ -101,14 +101,12 @@ const requestPasswordResetHandler = async (req, res) => {
     await clearStoredReset(user.id);
     await db('password_reset_code').insert({ user_id: user.id, code_hash, expires_at });
 
-    const event = await notificationService.emitEvent('auth.password-reset-requested', {
-      user_id: user.id,
-      zalo_user_id: user.zalo_user_id,
-      code,
-      expires_in_minutes: OTP_TTL_MINUTES,
-    });
-
-    if (!event) {
+    try {
+      await notificationService.sendZaloMessage(user.zalo_user_id, 'PASSWORD_RESET_OTP', {
+        code,
+        expires_in_minutes: OTP_TTL_MINUTES,
+      });
+    } catch (sendError) {
       await clearStoredReset(user.id);
       throw new Error('Không thể gửi mã xác nhận');
     }

@@ -7,6 +7,9 @@ const {
   autoCreateSessionsScheduledJob,
   financeClosingCheckScheduledJob,
   checkInNotificationScheduledJob,
+  preMatchSummaryScheduledJob,
+  postMatchPerformanceScheduledJob,
+  birthdayNotificationScheduledJob,
   autoCreateTeamFundHandler,
   onApprovalPending,
   onApprovalApproved,
@@ -20,7 +23,6 @@ const {
   onCampaignMemberRejectedHandler,
   onCampaignChargedHandler,
   onCampaignClosedHandler,
-  onPasswordResetRequestedHandler,
 } = require('../inngest/events');
 
 // Register all functions
@@ -33,6 +35,9 @@ const functions = [
   autoCreateSessionsScheduledJob,
   financeClosingCheckScheduledJob,
   checkInNotificationScheduledJob,
+  preMatchSummaryScheduledJob,
+  postMatchPerformanceScheduledJob,
+  birthdayNotificationScheduledJob,
   autoCreateTeamFundHandler,
   onApprovalPending,
   onApprovalApproved,
@@ -46,7 +51,6 @@ const functions = [
   onCampaignMemberRejectedHandler,
   onCampaignChargedHandler,
   onCampaignClosedHandler,
-  onPasswordResetRequestedHandler,
 ];
 
 logger.info('Inngest functions registered', {

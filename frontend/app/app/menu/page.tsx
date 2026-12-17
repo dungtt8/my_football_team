@@ -6,6 +6,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { useFinance } from '@/hooks/useFinance'
 import { useCheckin, type ActiveCheckIn } from '@/hooks/useCheckin'
+import { Viewport } from '@/components/Common/Viewport'
 
 const ROLE_LABELS: Record<string, string> = {
     member: 'Thành viên', co_manager: 'Phó quản lý', manager: 'Quản lý', owner: 'Chủ đội',
@@ -250,7 +251,7 @@ export default function MenuPage() {
                 {BADGES.map(([e, n], i) => (
                     <div key={i} style={{ opacity: i === 7 ? 0.35 : 1 }}>
                         <div style={{ width: 48, height: 48, borderRadius: 16, background: 'var(--surface-2)', border: '1px solid var(--line)', display: 'grid', placeItems: 'center', fontSize: 22, margin: '0 auto 6px' }}>{e}</div>
-                        <small style={{ fontSize: 10.5, color: 'var(--ink-3)', fontWeight: 600 }}>{n}</small>
+                        <small style={{ fontSize: 12, color: 'var(--ink-3)', fontWeight: 600 }}>{n}</small>
                     </div>
                 ))}
             </div>
@@ -426,7 +427,7 @@ export default function MenuPage() {
                     <span style={{ color: 'var(--ink-4)' }}>›</span>
                 </div>
             ))}
-            <div className="row" onClick={handleLogout} style={{ cursor: 'pointer' }}>
+            <div role="button" tabIndex={0} className="row" onClick={handleLogout} style={{ cursor: 'pointer' }}>
                 <div className="lead" style={{ background: 'var(--danger-050)' }}>↩️</div>
                 <div className="rc"><b style={{ color: 'var(--danger)' }}>Đăng xuất</b></div>
             </div>
@@ -437,14 +438,14 @@ export default function MenuPage() {
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
 
             {/* Desktop header — matches mockup D.profile .page-h (mobile has no page title, per M.profile) */}
-            <div className="hidden md:block page-h">
+            <Viewport only="desktop" className="page-h">
                 <h1>Hồ sơ cầu thủ</h1>
-            </div>
+            </Viewport>
 
             {notificationsEl}
 
             {/* Mobile layout — matches mockup M.profile: profile card, tiles, badges, invite, settings */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {profileHeaderMobileEl}
                     {tilesEl}
@@ -454,10 +455,10 @@ export default function MenuPage() {
                     {feedbackFormEl}
                     {settingsListEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Desktop layout — matches mockup D.profile: profile+badges (left) | settings (right) */}
-            <div className="hidden md:block">
+            <Viewport only="desktop">
                 <div className="dgrid">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                         {profileHeaderDesktopEl}
@@ -476,7 +477,7 @@ export default function MenuPage() {
                 <div style={{ marginTop: 20 }}>
                     {feedbackFormEl}
                 </div>
-            </div>
+            </Viewport>
 
             {/* Copyright / attribution — shown on all screen sizes */}
             <p

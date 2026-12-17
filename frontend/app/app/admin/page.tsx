@@ -1,12 +1,14 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useFinance, Approval } from '@/hooks/useFinance'
 import { useTeam } from '@/hooks/useTeam'
 import { useCampaign, Campaign, CampaignAssignment } from '@/hooks/useCampaign'
 import { useToast } from '@/hooks/useToast'
+import { CampaignRejectButton } from '@/components/Campaign/CampaignRejectButton'
 
 const GRADS = [
     'linear-gradient(135deg,#7A5AF8,#2E7CF6)',
@@ -50,6 +52,8 @@ export default function AdminPage() {
     const [memberCount, setMemberCount] = useState(0)
     const [balance, setBalance] = useState(0)
     const [busy, setBusy] = useState<string | null>(null)
+    const [rejectingId, setRejectingId] = useState<string | null>(null)
+    const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({})
 
     // Members who confirmed a campaign payment and are waiting for a
     // co-manager/owner to approve it (campaign_assignments.status = 'pending_approval').
@@ -81,13 +85,30 @@ export default function AdminPage() {
 
     useEffect(() => {
         if (authLoading || !allowed) return
+        let ignore = false
+
+        const loadPendingExpenses = async () => {
+            const items: Approval[] = []
+            const limit = 100
+            for (let offset = 0; !ignore; offset += limit) {
+                const page = await getPendingApprovals({ limit, offset })
+                items.push(...page)
+                if (page.length < limit) {
+                    if (!ignore) setPending(items)
+                    return
+                }
+            }
+        }
+
         const load = async () => {
-            try { setPending(await getPendingApprovals()) } catch { }
+            try { await loadPendingExpenses() } catch { }
+            if (ignore) return
             try { setMemberCount((await listMembers()).length) } catch { }
             try { setBalance((await getFinanceBalance())?.totalBalance || 0) } catch { }
             await loadCampaignPending()
         }
-        load()
+        void load()
+        return () => { ignore = true }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [authLoading, allowed])
 
@@ -123,10 +144,10 @@ export default function AdminPage() {
         }
     }
 
-    const handleCampaignReject = async (campaignId: string, userId: string, key: string) => {
+    const handleCampaignReject = async (campaignId: string, userId: string, key: string, reason: string) => {
         setCampaignBusy(key)
         try {
-            await coManagerReject(campaignId, userId)
+            await coManagerReject(campaignId, userId, reason)
             setCampaignPending((prev) => prev.filter((p) => `${p.campaign.id}:${p.assignment.user_id}` !== key))
             toast('Đã từ chối', 'success')
         } catch (e: any) {
@@ -148,27 +169,36 @@ export default function AdminPage() {
     }
 
     const handleApprove = async (id: string) => {
+        if (busy || authLoading) return
         setBusy(id)
         try {
             await approveTransaction(id)
             setPending((prev) => prev.filter((p) => p.id !== id))
-            toast('✅ Đã duyệt khoản đóng quỹ', 'success')
-        } catch (e: any) {
-            toast(e?.message || 'Lỗi khi duyệt', 'error')
+            toast('Đã duyệt khoản chi', 'success')
+            try { setBalance((await getFinanceBalance())?.totalBalance ?? 0) } catch { }
+        } catch (e) {
+            toast(e instanceof Error ? e.message : 'Không thể duyệt khoản chi', 'error')
         } finally {
             setBusy(null)
         }
     }
 
     const handleReject = async (id: string) => {
-        const reason = typeof window !== 'undefined' ? window.prompt('Lý do từ chối (tuỳ chọn):') : ''
+        const reason = rejectReasons[id]?.trim()
+        if (!reason || busy || authLoading) return
         setBusy(id)
         try {
-            await rejectTransaction(id, reason || '')
+            await rejectTransaction(id, reason)
             setPending((prev) => prev.filter((p) => p.id !== id))
-            toast('Đã từ chối khoản đóng quỹ', 'success')
-        } catch (e: any) {
-            toast(e?.message || 'Lỗi khi từ chối', 'error')
+            setRejectingId((cur) => (cur === id ? null : cur))
+            setRejectReasons((prev) => {
+                const next = { ...prev }
+                delete next[id]
+                return next
+            })
+            toast('Đã từ chối khoản chi', 'success')
+        } catch (e) {
+            toast(e instanceof Error ? e.message : 'Không thể từ chối khoản chi', 'error')
         } finally {
             setBusy(null)
         }
@@ -185,7 +215,7 @@ export default function AdminPage() {
             {/* Stat tiles */}
             <div className="tiles">
                 <div className="tile">
-                    <div className="n" style={{ color: 'var(--accent)' }}>{pending.length + campaignPending.length}</div>
+                    <div className="n" style={{ color: 'var(--accent-ink)' }}>{pending.length + campaignPending.length}</div>
                     <div className="l">Chờ duyệt</div>
                 </div>
                 <div className="tile">
@@ -198,50 +228,80 @@ export default function AdminPage() {
                 </div>
             </div>
 
-            {/* Pending approvals */}
-            <div>
-                <div className="sec-title" style={{ marginBottom: 12 }}>Chờ xác nhận đóng quỹ</div>
+            <section id="expense-approvals" aria-labelledby="expense-approvals-title">
+                <h2 id="expense-approvals-title" className="sec-title" style={{ marginBottom: 12 }}>Duyệt khoản chi</h2>
                 <div className="card">
                     {pending.length === 0 ? (
                         <div className="empty">
                             <div className="e-ic">✅</div>
-                            Không có khoản nào chờ duyệt
+                            Không có khoản chi chờ duyệt
                         </div>
                     ) : (
                         pending.map((p, i) => (
-                            <div className="row" key={p.id}>
-                                <div
-                                    className="avatar"
-                                    style={{ width: 42, height: 42, borderRadius: 13, background: GRADS[i % GRADS.length] }}
-                                >
-                                    {initials(p.submitted_by_name)}
+                            <div className="row" key={p.id} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
+                                    <div
+                                        className="avatar"
+                                        style={{ width: 42, height: 42, borderRadius: 13, background: GRADS[i % GRADS.length] }}
+                                    >
+                                        {initials(p.submitted_by_name)}
+                                    </div>
+                                    <div className="rc">
+                                        <b>{p.submitted_by_name || 'Thành viên'}</b>
+                                        <small>{p.description} · {fmtMoney(p.amount)} · {fmtDate(p.transaction_date || p.created_at)}</small>
+                                        <Link href={`/app/finance/${p.id}`} prefetch={false} className="text-sm underline">Xem chi tiết</Link>
+                                    </div>
                                 </div>
-                                <div className="rc">
-                                    <b>{p.submitted_by_name || 'Thành viên'}</b>
-                                    <small>{p.description} · {fmtMoney(p.amount)} · {fmtDate(p.transaction_date || p.created_at)}</small>
-                                </div>
-                                <div style={{ display: 'flex', gap: 8 }}>
+
+                                {rejectingId === p.id && (
+                                    <textarea
+                                        value={rejectReasons[p.id] || ''}
+                                        onChange={(e) => setRejectReasons((prev) => ({ ...prev, [p.id]: e.target.value }))}
+                                        aria-label="Lý do từ chối khoản chi"
+                                        placeholder="Lý do từ chối (bắt buộc)..."
+                                        rows={2}
+                                        style={{
+                                            width: '100%', padding: '8px 10px', fontSize: 13,
+                                            border: '1.5px solid var(--line)', borderRadius: 10,
+                                            background: 'var(--surface-2)', color: 'var(--ink)', resize: 'none',
+                                        }}
+                                    />
+                                )}
+
+                                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'flex-end' }}>
                                     <button
                                         className="btn btn-primary btn-sm"
-                                        disabled={busy === p.id}
+                                        disabled={!!busy || authLoading || rejectingId === p.id}
                                         onClick={() => handleApprove(p.id)}
                                     >
-                                        Duyệt
+                                        Duyệt khoản chi
                                     </button>
-                                    <button
-                                        className="btn btn-ghost btn-sm"
-                                        style={{ color: 'var(--danger)' }}
-                                        disabled={busy === p.id}
-                                        onClick={() => handleReject(p.id)}
-                                    >
-                                        Từ chối
-                                    </button>
+                                    {rejectingId === p.id ? (
+                                        <>
+                                            <button className="btn btn-ghost btn-sm" disabled={!!busy} onClick={() => setRejectingId(null)}>
+                                                Huỷ
+                                            </button>
+                                            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}
+                                                disabled={!!busy || authLoading || !rejectReasons[p.id]?.trim()} onClick={() => handleReject(p.id)}>
+                                                Xác nhận từ chối
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <button
+                                            className="btn btn-ghost btn-sm"
+                                            style={{ color: 'var(--danger)' }}
+                                            disabled={!!busy || authLoading}
+                                            onClick={() => setRejectingId(p.id)}
+                                        >
+                                            Từ chối
+                                        </button>
+                                    )}
                                 </div>
                             </div>
                         ))
                     )}
                 </div>
-            </div>
+            </section>
 
             {/* Campaign payment confirmations awaiting approval — separate from the
                 manual fund_transactions queue above, since a member confirming a
@@ -290,7 +350,7 @@ export default function AdminPage() {
                                             onChange={(e) => setApproveAmounts((prev) => ({ ...prev, [key]: e.target.value }))}
                                             title="Số tiền duyệt cho thành viên này"
                                             style={{
-                                                width: 88, padding: '7px 8px', fontSize: 12.5, fontWeight: 600,
+                                                width: 88, padding: '7px 8px', fontSize: 13, fontWeight: 600,
                                                 border: '1.5px solid var(--line)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)',
                                             }}
                                         />
@@ -308,14 +368,10 @@ export default function AdminPage() {
                                         >
                                             Miễn
                                         </button>
-                                        <button
-                                            className="btn btn-ghost btn-sm"
-                                            style={{ color: 'var(--danger)' }}
+                                        <CampaignRejectButton
                                             disabled={isBusy}
-                                            onClick={() => handleCampaignReject(campaign.id, assignment.user_id, key)}
-                                        >
-                                            Từ chối
-                                        </button>
+                                            onReject={reason => handleCampaignReject(campaign.id, assignment.user_id, key, reason)}
+                                        />
                                     </div>
                                 </div>
                             )

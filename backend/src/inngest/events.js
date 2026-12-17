@@ -18,7 +18,6 @@ const {
   onCampaignChargedHandler,
   onCampaignClosedHandler,
 } = require('./handlers/campaignEvents');
-const { onPasswordResetRequestedHandler } = require('./handlers/passwordResetEvents');
 
 // Event definitions
 const events = {
@@ -39,10 +38,7 @@ const events = {
   ATTENDANCE_SESSION_CLOSED: 'attendance.session-closed',
 
   // Zalo events
-  ZALO_MESSAGE_FAILED: 'zalo.message-failed',
-
-  // Authentication events
-  PASSWORD_RESET_REQUESTED: 'auth.password-reset-requested'
+  ZALO_MESSAGE_FAILED: 'zalo.message-failed'
 };
 
 // ============================================================================
@@ -197,6 +193,82 @@ const checkInNotificationScheduledJob = inngest.createFunction(
   }
 );
 
+/**
+ * Pre-match Summary Scheduled Job
+ * Runs every 5 minutes; sends yes/no attendance stats to participants of
+ * matches starting in ~2 hours.
+ */
+const preMatchSummaryScheduledJob = inngest.createFunction(
+  { id: 'attendance.pre-match-summary' },
+  { cron: '*/5 * * * *' },
+  async ({ step }) => {
+    const notificationService = require('../services/notificationService');
+    const result = await step.run('send-pre-match-summaries', async () => {
+      return await notificationService.sendPreMatchSummaries();
+    });
+    if (result.sessions > 0) {
+      logger.info('[cron] attendance.pre-match-summary completed', { result });
+    }
+    return result;
+  }
+);
+
+/**
+ * Post-match Performance Reminder Scheduled Job
+ * Runs every 5 minutes; ~2 hours after a match starts, reminds attending
+ * members who have not logged goals/assists yet.
+ */
+const postMatchPerformanceScheduledJob = inngest.createFunction(
+  { id: 'attendance.post-match-performance' },
+  { cron: '*/5 * * * *' },
+  async ({ step }) => {
+    const notificationService = require('../services/notificationService');
+    const result = await step.run('send-post-match-performance-reminders', async () => {
+      return await notificationService.sendPostMatchPerformanceReminders();
+    });
+    if (result.sessions > 0) {
+      logger.info('[cron] attendance.post-match-performance completed', { result });
+    }
+    return result;
+  }
+);
+
+/**
+ * MOTM Vote Reminder Scheduled Job
+ * Runs every 5 minutes; ~12 hours after a match starts, reminds attending
+ * members who have not voted for MOTM yet.
+ */
+const motmVoteReminderScheduledJob = inngest.createFunction(
+  { id: 'attendance.motm-vote-reminder' },
+  { cron: '*/5 * * * *' },
+  async ({ step }) => {
+    const notificationService = require('../services/notificationService');
+    const result = await step.run('send-motm-vote-reminders', async () => {
+      return await notificationService.sendMotmVoteReminders();
+    });
+    if (result.sessions > 0) {
+      logger.info('[cron] attendance.motm-vote-reminder completed', { result });
+    }
+    return result;
+  }
+);
+
+/**
+ * Birthday Notification Scheduled Job
+ * Runs daily at 17:00 UTC (00:00 Vietnam); announces birthdays to team members.
+ */
+const birthdayNotificationScheduledJob = inngest.createFunction(
+  { id: 'members.birthday-notifications' },
+  { cron: '0 17 * * *' },
+  async ({ step }) => {
+    const notificationService = require('../services/notificationService');
+    const result = await step.run('send-birthday-notifications', async () => {
+      return await notificationService.sendBirthdayNotifications();
+    });
+    logger.info('[cron] members.birthday-notifications completed', { result });
+    return result;
+  }
+);
 
 module.exports = {
   events,
@@ -215,8 +287,11 @@ module.exports = {
   onAttendanceSessionCreatedHandler,
   onAttendanceCheckInHandler,
   onAttendanceSessionClosedHandler,
-  onPasswordResetRequestedHandler,
   autoCreateSessionsScheduledJob,
   financeClosingCheckScheduledJob,
   checkInNotificationScheduledJob,
+  preMatchSummaryScheduledJob,
+  postMatchPerformanceScheduledJob,
+  motmVoteReminderScheduledJob,
+  birthdayNotificationScheduledJob,
 };

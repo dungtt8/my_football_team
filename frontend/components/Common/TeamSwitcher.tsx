@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
+import { useDialog } from '@/components/Common/Modal'
 import { useAuthContext } from '@/contexts/AuthContext'
 import { useRouter } from 'next/navigation'
 
@@ -17,8 +18,8 @@ const G = {
     blue: '#2E7CF6',
     blueDim: 'rgba(46,124,246,0.12)',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
     red: '#F04438',
     redDim: 'rgba(240,68,56,0.12)',
 }
@@ -34,6 +35,8 @@ export const TeamSwitcher: React.FC<TeamSwitcherProps> = ({ isOpen, onClose }) =
     const router = useRouter()
     const [switchingId, setSwitchingId] = useState<string | null>(null)
     const [error, setError] = useState<string | null>(null)
+    const panelRef = useRef<HTMLDivElement>(null)
+    useDialog(isOpen, onClose, panelRef)
 
     if (!isOpen) return null
 
@@ -60,7 +63,7 @@ export const TeamSwitcher: React.FC<TeamSwitcherProps> = ({ isOpen, onClose }) =
                 onClick={onClose} />
 
             {/* Sheet */}
-            <div style={{
+            <div ref={panelRef} role="dialog" aria-modal="true" aria-label="Chuyển đội" tabIndex={-1} style={{
                 position: 'fixed', left: 'var(--content-left-offset, 0px)', right: 0, bottom: 0, zIndex: 50,
                 backgroundColor: '#F4F7FB',
                 borderTop: '1px solid #E7ECF3',
@@ -77,10 +80,10 @@ export const TeamSwitcher: React.FC<TeamSwitcherProps> = ({ isOpen, onClose }) =
                 {/* Header */}
                 <div style={{ padding: '8px 20px 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <div>
-                        <p style={{ margin: 0, fontSize: '11px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: G.accent }}>Đội bóng</p>
+                        <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: G.accent }}>Đội bóng</p>
                         <h2 style={{ margin: '2px 0 0', fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1 }}>Chuyển đội</h2>
                     </div>
-                    <button onClick={onClose} style={{ width: '34px', height: '34px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, background: G.glass, color: G.t2, cursor: 'pointer', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
+                    <button onClick={onClose} aria-label="Đóng" style={{ width: '36px', height: '36px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, background: G.glass, color: G.t2, cursor: 'pointer', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
                 </div>
 
                 {/* Error */}
@@ -135,11 +138,11 @@ export const TeamSwitcher: React.FC<TeamSwitcherProps> = ({ isOpen, onClose }) =
                                                 {t.name}
                                             </p>
                                             <div style={{ display: 'flex', alignItems: 'center', gap: '6px', marginTop: '3px' }}>
-                                                <span style={{ fontSize: '11px', fontWeight: 600, padding: '1px 7px', borderRadius: '20px', background: role.bg, color: role.color }}>
+                                                <span style={{ fontSize: '12px', fontWeight: 600, padding: '1px 7px', borderRadius: '20px', background: role.bg, color: role.color }}>
                                                     {role.label}
                                                 </span>
                                                 {isActive && (
-                                                    <span style={{ fontSize: '11px', color: G.accent, fontWeight: 500 }}>· Đang dùng</span>
+                                                    <span style={{ fontSize: '12px', color: G.accent, fontWeight: 500 }}>· Đang dùng</span>
                                                 )}
                                             </div>
                                         </div>

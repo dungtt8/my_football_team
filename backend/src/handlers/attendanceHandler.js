@@ -2,6 +2,7 @@ const db = require('../config/database');
 const gamificationService = require('../services/gamificationService');
 const notificationService = require('../services/notificationService');
 const checkinService = require('../services/checkinService');
+const matchExpenseService = require('../services/matchExpenseService');
 const logger = require('../utils/logger');
 const { ValidationError, NotFoundError, handleError } = require('../services/errorService');
 
@@ -51,6 +52,7 @@ const createSession = async (req, res) => {
 
         // Auto-create checkin records for all active members
         await checkinService.createCheckinsForSession(session.id, teamId);
+        await matchExpenseService.createPitchFeeExpense(session, teamId, userId);
 
         // Notify via Inngest (fire-and-forget)
         await notificationService.emitEvent('attendance.session_created', {

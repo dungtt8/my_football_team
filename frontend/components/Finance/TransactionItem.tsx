@@ -102,7 +102,7 @@ export const TransactionItem: React.FC<TransactionItemProps> = ({
                     <p className="text-sm font-semibold" style={{ color: '#0B1220' }}>
                         {formatCurrency(transaction.amount)}
                     </p>
-                    <p className="text-[11px] font-medium mt-0.5" style={{ color: dotColor }}>
+                    <p className="text-xs font-medium mt-0.5" style={{ color: dotColor }}>
                         {STATUS_LABEL[transaction.status] || transaction.status}
                     </p>
                 </div>

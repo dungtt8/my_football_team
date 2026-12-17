@@ -5,7 +5,7 @@ import React from 'react'
 const G = {
   glass: '#FFFFFF', glassBorder: '#E7ECF3',
   accent: '#12B76A', blue: '#2E7CF6', red: '#F04438',
-  t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+  t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 interface AttendanceStatsCardProps {
@@ -40,7 +40,7 @@ export const AttendanceStatsCard: React.FC<AttendanceStatsCardProps> = ({
 
   if (isLoading) {
     return (
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(120px, 100%), 1fr))', gap: '12px' }}>
         {[...Array(4)].map((_, i) => (
           <div
             key={i}
@@ -52,14 +52,14 @@ export const AttendanceStatsCard: React.FC<AttendanceStatsCardProps> = ({
   }
 
   return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: '12px' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(120px, 100%), 1fr))', gap: '12px' }}>
       <StatBox label="Đã tham gia" value={totalPresent} color={G.accent} />
       <StatBox label="Vắng" value={totalAbsent} color={G.red} />
       <StatBox label="Chưa phản hồi" value={totalPending} color={G.t2} />
       <StatBox label="Tỉ lệ tham gia" value={`${Math.round(attendancePercentage)}%`} color={G.blue} />
 
       {/* Attendance Rate Bar - spans full width */}
-      <div style={{ gridColumn: 'span 4', marginTop: '8px' }}>
+      <div style={{ gridColumn: '1 / -1', marginTop: '8px' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
           <div style={{ flex: 1, height: '8px', background: '#E7ECF3', borderRadius: '4px', overflow: 'hidden' }}>
             <div

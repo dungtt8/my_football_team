@@ -1,14 +1,15 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
+import { useDialog } from '@/components/Common/Modal'
 
 const G = {
     glass: '#FFFFFF',
     glassBorder: '#E7ECF3',
     accent: '#12B76A',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
     red: '#F04438',
 }
 
@@ -33,6 +34,8 @@ export const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({
     const [newPassword, setNewPassword] = useState('')
     const [confirmPassword, setConfirmPassword] = useState('')
     const [error, setError] = useState<string | null>(null)
+    const panelRef = useRef<HTMLDivElement>(null)
+    useDialog(isOpen, onClose, panelRef)
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -92,6 +95,11 @@ export const PasswordChangeModal: React.FC<PasswordChangeModalProps> = ({
 
             {/* Modal */}
             <div
+                ref={panelRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Đổi mật khẩu"
+                tabIndex={-1}
                 style={{
                     position: 'fixed',
                     top: '50%',

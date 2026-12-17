@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Put,
+  Query,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -17,6 +18,7 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { TeamService } from './team.service';
 import { AuthService } from '../auth/auth.service';
 import { StorageService } from '../storage/storage.service';
+import { ZaloLinkService } from '../zalo/zalo-link.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { SkipTenancy } from '../../common/decorators/skip-tenancy.decorator';
 import { CurrentUser } from '../../common/decorators/current-user.decorator';
@@ -27,11 +29,12 @@ import {
 } from '../../common/errors/business-errors';
 import { imageMulterOptions } from '../../common/upload/multer-options';
 import { utcToGmt7, gmt7ToUtc } from '../../common/utils/timezone';
+import { parseBirthDate, formatBirthDate } from '../../common/utils/helpers';
 import {
   DAYS_OF_WEEK,
   daysUntil,
 } from '../attendance/session-scheduling.service';
-import { bi } from '../../common/utils/helpers';
+import { bi, fundAssignmentFor } from '../../common/utils/helpers';
 import logger from '../../common/utils/logger';
 
 const VALID_ROLES = ['member', 'co_manager', 'owner'];
@@ -48,6 +51,7 @@ export class TeamController {
     private readonly team: TeamService,
     private readonly auth: AuthService,
     private readonly storage: StorageService,
+    private readonly zaloLinks: ZaloLinkService,
   ) {}
 
   // ── Auth-only routes (no tenancy) ──────────────────────────────────────────
@@ -57,7 +61,7 @@ export class TeamController {
   @HttpCode(200)
   async updateProfile(@Body() body: any, @CurrentUser() user: any) {
     const userId = user.user_id;
-    const { full_name, phone } = body;
+    const { full_name, phone, birth_date } = body;
 
     if (full_name !== undefined && (!full_name || !full_name.trim())) {
       throw new ValidationError('Full name cannot be empty');
@@ -67,6 +71,7 @@ export class TeamController {
     }
 
     const updateData: any = {};
+    if (birth_date !== undefined) updateData.birth_date = parseBirthDate(birth_date);
     if (full_name !== undefined) updateData.full_name = full_name.trim();
     if (phone !== undefined) updateData.phone = phone || null;
 
@@ -80,6 +85,7 @@ export class TeamController {
       email: updated.email,
       full_name: updated.full_name,
       phone: updated.phone,
+      birth_date: formatBirthDate(updated.birth_date),
     };
   }
 
@@ -256,6 +262,34 @@ export class TeamController {
       });
     }
 
+    // Backfill assignments for campaigns created before this member joined —
+    // campaign_assignments is otherwise only populated at campaign creation time,
+    // so a member who joins later would never see (or be reminded about) them.
+    const activeCampaigns = await this.prisma.campaigns.findMany({
+      where: { team_id: team.id, status: 'active' },
+      select: { id: true, campaign_type: true, fund_month: true },
+    });
+    // Monthly team funds follow the join-date rule (see fundAssignmentFor)
+    const joinedAt = existing?.created_at || new Date();
+    const backfill = activeCampaigns.flatMap((c: any) => {
+      const rule = fundAssignmentFor(joinedAt, c);
+      return rule
+        ? [{
+            campaign_id: c.id,
+            user_id: bi(userId),
+            ...rule,
+            created_at: new Date(),
+            updated_at: new Date(),
+          }]
+        : [];
+    });
+    if (backfill.length > 0) {
+      await this.prisma.campaign_assignments.createMany({
+        data: backfill,
+        skipDuplicates: true,
+      });
+    }
+
     const role = existing?.role || 'member';
     const allTeams = await this.team.getUserTeams(userId);
     const token = this.auth.generateJWT(
@@ -352,18 +386,26 @@ export class TeamController {
 
   @Get('team/members')
   @Roles('member', 'co_manager', 'owner')
-  async listMembers(@CurrentUser() user: any) {
+  async listMembers(
+    @CurrentUser() user: any,
+    @Query('include_inactive') includeInactive?: string,
+  ) {
     const teamId = user.team_id;
+    // Paused ('inactive') members are only returned when explicitly requested
+    const statuses =
+      includeInactive === '1' ? ['active', 'inactive'] : ['active'];
     const members = await this.prisma.raw<any[]>(
       `SELECT u.id, u.full_name, u.email, u.phone, tm.role, tm.status,
-              tm.created_at, u.last_login_at
+              tm.created_at, tm.jersey_number, u.last_login_at
        FROM team_members tm
        JOIN users u ON u.id = tm.user_id
-       WHERE tm.team_id = $1 AND tm.status = 'active'
+       WHERE tm.team_id = $1 AND tm.status = ANY($2::text[])
          AND tm.deleted_at IS NULL AND u.deleted_at IS NULL
-       ORDER BY CASE tm.role WHEN 'owner' THEN 0 WHEN 'co_manager' THEN 1 ELSE 2 END,
+       ORDER BY (tm.status = 'inactive'),
+                CASE tm.role WHEN 'owner' THEN 0 WHEN 'co_manager' THEN 1 ELSE 2 END,
                 u.full_name`,
       bi(teamId),
+      statuses,
     );
     return { data: members, total: members.length };
   }
@@ -751,6 +793,33 @@ export class TeamController {
 
     if (reqBody.fund) {
       const fund = reqBody.fund;
+      if (fund.team_fund_amount !== undefined) {
+        if (fund.team_fund_amount === null || fund.team_fund_amount === '') {
+          updates.team_fund_amount = null;
+        } else {
+          const amount = Number(fund.team_fund_amount);
+          if (isNaN(amount) || amount < 0) {
+            throw new ValidationError('Team fund amount must be a non-negative number');
+          }
+          if (amount > 0 && amount < 1000) {
+            throw new ValidationError(
+              'Team fund amount looks too small — did you mean to enter it in whole đồng (e.g. 150000 instead of 150)?',
+            );
+          }
+          updates.team_fund_amount = amount;
+        }
+      }
+      if (fund.pitch_fee_amount !== undefined) {
+        if (fund.pitch_fee_amount === null || fund.pitch_fee_amount === '') {
+          updates.pitch_fee_amount = null;
+        } else {
+          const fee = Number(fund.pitch_fee_amount);
+          if (isNaN(fee) || fee < 0) {
+            throw new ValidationError('Pitch fee must be a non-negative number');
+          }
+          updates.pitch_fee_amount = fee;
+        }
+      }
       if (fund.bank_account_number !== undefined) {
         if (fund.bank_account_number && typeof fund.bank_account_number === 'string') {
           const accountNumber = fund.bank_account_number.trim();
@@ -1003,6 +1072,8 @@ export class TeamController {
           : {}),
       },
       fund: {
+        team_fund_amount: team.team_fund_amount != null ? Number(team.team_fund_amount) : null,
+        pitch_fee_amount: (team as any).pitch_fee_amount != null ? Number((team as any).pitch_fee_amount) : null,
         bank_account_number: team.bank_account_number,
         bank_name: team.bank_name,
         qr_code_url: team.fund_qr_code_url,
@@ -1030,5 +1101,23 @@ export class TeamController {
       base.invite = { code: team.invite_code };
     }
     return base;
+  }
+
+  // ── Zalo account linking ───────────────────────────────────────────────────
+
+  @Post('zalo/link-code')
+  @HttpCode(200)
+  async generateZaloLinkCode(@CurrentUser() user: any) {
+    const code = await this.zaloLinks.generateCode(user.id);
+    return { code, expires_in: 600 };
+  }
+
+  @Get('zalo/status')
+  async getZaloLinkStatus(@CurrentUser() user: any) {
+    const row = await this.prisma.users.findUnique({
+      where: { id: bi(user.id) },
+      select: { zalo_user_id: true },
+    });
+    return { linked: !!row?.zalo_user_id };
   }
 }

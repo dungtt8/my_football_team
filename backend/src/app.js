@@ -115,6 +115,11 @@ app.patch('/api/finance/transactions/:id/reject', rbacMiddleware(['co_manager', 
 app.get('/api/finance/approvals/pending', rbacMiddleware(['co_manager', 'owner']), financeHandler.getPendingApprovals);
 app.get('/api/finance/balance', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getBalance);
 app.get('/api/finance/monthly-summary', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMonthlySummary);
+app.get('/api/finance/member-income', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMemberIncome);
+app.get('/api/finance/member-income/:userId', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getMemberPayments);
+app.put('/api/finance/member-income', rbacMiddleware(['owner']), financeHandler.updateMemberIncome);
+app.get('/api/finance/calendar-notes', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.listCalendarNotes);
+app.put('/api/finance/calendar-notes', rbacMiddleware(['co_manager', 'owner']), financeHandler.setCalendarNote);
 app.get('/api/team/finance/closing-period', rbacMiddleware(['member', 'co_manager', 'owner']), financeHandler.getClosingPeriod);
 
 // Campaign routes
@@ -176,6 +181,9 @@ app.get('/api/attendance/sessions/:id/performance', rbacMiddleware(['member', 'c
 app.post('/api/attendance/sessions/:id/performance', rbacMiddleware(['member', 'co_manager', 'owner']), matchPerformanceHandler.submitMyPerformance);
 app.patch('/api/attendance/sessions/:id/performance/:userId', rbacMiddleware(['co_manager', 'owner']), matchPerformanceHandler.reviewPerformance);
 app.put('/api/attendance/sessions/:id/result', rbacMiddleware(['co_manager', 'owner']), matchPerformanceHandler.setMatchResult);
+app.get('/api/attendance/sessions/:id/motm', rbacMiddleware(['member', 'co_manager', 'owner']), matchPerformanceHandler.getMotm);
+app.post('/api/attendance/sessions/:id/motm/remind', rbacMiddleware(['co_manager', 'owner']), matchPerformanceHandler.remindMotm);
+app.put('/api/attendance/sessions/:id/motm', rbacMiddleware(['member', 'co_manager', 'owner']), matchPerformanceHandler.voteMotm);
 
 // Team management routes (tenancy-scoped)
 app.get('/api/team/members', rbacMiddleware(['member', 'co_manager', 'owner']), teamHandler.listMembers);

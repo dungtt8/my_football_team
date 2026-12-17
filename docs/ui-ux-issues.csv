@@ -1,0 +1,92 @@
+﻿ID,Màn hình,Nhóm,Mức độ,Vấn đề,Đề xuất,Nguồn xác nhận
+1,Toàn app,Layout,Cao,"Vùng nội dung (flex-1 trong AppLayout) thiếu min-w-0 nên nội dung rộng làm giãn cả layout (main 763px trên màn 390px), lớp ngoài overflow-hidden nên phần bị cắt không cuộn tới được","Thêm min-w-0 cho vùng nội dung và main; kiểm tra lại các trang bị tràn",Chạy thử + đo kích thước
+2,Báo cáo thu theo thành viên,Layout,Cao,"Bảng rộng 721px trên mobile, chỉ thấy T7–T9; cột T10–T12 và Tổng không xem được; đoạn mô tả bị cắt","Sửa lỗi min-w-0 để bảng cuộn ngang trong thẻ; cân nhắc cố định cột đầu",Chạy thử + đo kích thước
+3,Đội bóng,Layout,Cao,"Mép phải thẻ thành viên và nút Cài đặt bị cắt trên mobile","Sửa min-w-0; cho header xuống dòng trên màn hẹp",Chạy thử + đo kích thước
+4,Lịch sử điểm danh,Layout,Cao,"Thẻ thống kê thứ 4 (Tỉ lệ) và thanh tiến độ bị cắt mép phải trên mobile","Sửa min-w-0; thẻ thống kê dạng lưới 2 cột trên mobile",Chạy thử
+5,Lịch sử điểm danh,Nhất quán,Thấp,"Nút Tải về dạng CSV màu xanh dương lệch màu chủ đạo; tiêu đề trang nhỏ hơn và không có eyebrow như các trang khác","Dùng class .btn-primary / page-h",Chạy thử
+6,Modal Tạo lịch điểm danh,Layout,Cao,"Ô Hạn chót điểm danh nằm cạnh ô Giờ diễn ra bị tràn mép phải; có thanh cuộn ngang ở đáy modal","Xếp hai ô datetime theo chiều dọc trên màn hẹp",Chạy thử
+7,Chi tiết buổi tập,Luồng dữ liệu,Cao,"Mở trực tiếp URL (F5 / PWA / link Zalo) bị toast Không thể tải buổi tập rồi đá về danh sách vì gọi API trước khi auth load xong (Authentication is still loading)","Chờ authLoading trước khi gọi API; gom logic chờ auth vào useApi hoặc AppLayout",Chạy thử + console
+8,Tài chính (lịch chi tiêu),Luồng dữ liệu,Trung bình,"ExpenseCalendar gọi API trước khi auth load xong (lỗi console) và bị mount hai lần","Chờ auth; chỉ render một nhánh layout",Chạy thử + console
+9,Khoản thu (danh sách),Logic hiển thị,Cao,"Khoản đã xác nhận và đang chờ duyệt (pending_approval) vẫn hiện badge Bạn chưa đóng và nút Đóng 350.000đ vì needsToPay coi mọi trạng thái khác approved/exempt là chưa đóng","Chỉ coi pending_confirmation và rejected là cần đóng; thêm badge Đã gửi - chờ duyệt",Chạy thử
+10,Khoản thu (danh sách),Logic hiển thị,Trung bình,"Khoản nổi bật CẦN ĐÓNG lặp lại ngay bên dưới trong danh sách Chiến dịch đang chạy","Loại khoản nổi bật khỏi danh sách hoặc gộp vào một thẻ",Chạy thử
+11,Khoản thu (danh sách),Logic hiển thị,Cao,"Hai nút Chuyển khoản QR và Tiền mặt cùng dẫn đến một trang chi tiết","Giữ một nút hoặc làm luồng Tiền mặt riêng",Đọc code + chạy thử
+12,Khoản thu (danh sách),Logic hiển thị,Thấp,"Lịch sử đóng luôn ghi Chuyển khoản dù duyệt bằng cách khác","Bỏ nhãn hoặc lấy từ dữ liệu",Đọc code
+13,Khoản thu (danh sách),Chức năng thiếu,Trung bình,"Chỉ hiện khoản đang chạy; quản lý không có nơi xem các khoản đã đóng","Thêm tab Đã đóng",Đọc code
+14,Chi tiết khoản thu,Layout,Trung bình,"Hàng nút Duyệt / Miễn / Từ chối xuống dòng khiến Từ chối rơi lẻ; chip Đang hoạt động bị ngắt hai dòng ở header","Cho hàng nút dạng lưới hoặc xếp dọc trên mobile; rút gọn chip",Chạy thử
+15,Chi tiết khoản thu,Nhất quán,Thấp,"Hai kiểu hiển thị tiền: 250.000 ₫ (Intl currency) và 250.000đ","Thống nhất một hàm định dạng tiền",Chạy thử
+16,Chi tiết khoản thu,A11y,Trung bình,"Ô số tiền duyệt không có nhãn (chỉ title) và không có hậu tố đ; nút làm mới thêm thành viên chỉ có icon và title; nút đóng modal ✕ không có aria-label","Thêm nhãn Số tiền, nút chữ + Thêm thành viên, aria-label",Đọc code
+17,Chi tiết khoản thu,UX,Trung bình,"Miễn và Từ chối thực hiện ngay không xác nhận","Thêm bước xác nhận cho Từ chối/Miễn",Đọc code
+18,Trang chủ,Logic hiển thị,Cao,"Số chưa đóng tính cả khoản rejected nhưng thẻ CẦN ĐÓNG chỉ vẽ cho pending_confirmation nên có số nhưng không có thẻ để thao tác (cả badge sidebar)","Thêm thẻ Bị từ chối, đóng lại kèm lý do",Đọc code
+19,Trang chủ,UX,Trung bình,"Nút Từ chối nằm sát nút Xác nhận đã đóng, không có bước xác nhận","Chuyển thành link phụ hoặc hỏi lại",Đọc code
+20,Trang chủ,Trùng lặp,Thấp,"Buổi sắp diễn ra xuất hiện hai lần liền nhau (thẻ điểm danh và mục Sắp diễn ra); hàng buổi không bấm được; badge luôn Đang mở","Loại buổi đang hiển thị khỏi danh sách; cho bấm; hiện trạng thái bạn đã trả lời",Chạy thử + đọc code
+21,Trang chủ,Hard-code,Thấp,"+10 điểm ghi cứng trong text; màu tên #f1800f hard-code (~2.6:1 trên nền sáng desktop)","Lấy từ cấu hình; dùng token màu đủ tương phản",Đọc code
+22,Trang chủ,Hiệu năng,Trung bình,"7 request nối tiếp trong một useEffect, lỗi bị nuốt (catch rỗng)","Dùng Promise.allSettled và hiện thông báo lỗi",Đọc code
+23,Điểm danh,Logic hiển thị,Cao,"Chủ đội/quản lý không có nút điểm danh cho chính mình (chỉ có Quản lý buổi này) trong khi trang chủ có; trang chi tiết buổi cũng ẩn thẻ phản hồi của quản lý","Hiện nút điểm danh cho mọi vai trò; Quản lý là hành động phụ",Chạy thử + đọc code
+24,Điểm danh,Chức năng giả,Cao,"Bộ lọc Tất cả / Buổi tập / Trận đấu / Đang mở là div không có onClick, bấm không phản hồi","Làm cho chạy hoặc bỏ",Đọc code
+25,Điểm danh,Nội dung,Trung bình,"Không có buổi hôm nay nhưng vẫn hiện buổi active bất kỳ; câu rỗng ghi Không có buổi active hôm nay (lẫn tiếng Anh)","Ghi rõ ngày buổi đang hiển thị; Việt hoá",Đọc code
+26,Điểm danh (desktop),Layout,Trung bình,"Bộ lọc, 3 ô chỉ số, danh sách và thẻ điểm danh chung lưới 2fr/1fr nên lệch; thẻ điểm danh (quan trọng nhất) bị đẩy xuống; nửa phải trống","Đặt thẻ điểm danh lên đầu cột phải/trên cùng",Chạy thử
+27,Điểm danh (tablet 820px),Responsive,Trung bình,"Chuyển sang layout desktop nhưng thanh tab dưới biến mất và sidebar đóng nên chỉ còn nút mũi tên nhỏ để điều hướng; ô chỉ số bị ép hẹp, nhãn xuống dòng","Mặc định mở sidebar từ 768px hoặc giữ tab bar tới 1024px",Chạy thử
+28,Điểm danh,Trạng thái trống,Thấp,"Trạng thái trống chỉ là một dòng chữ, không icon/gợi ý; bộ lọc vẫn hiện khi chưa có buổi","Dùng component EmptyState, ẩn bộ lọc khi rỗng",Chạy thử
+29,Điểm danh,Logic hiển thị,Thấp,"Lịch sử gần đây: +10/0 ghi cứng; Chưa phản hồi tô đỏ giống Vắng","Phân biệt vắng và chưa trả lời",Chạy thử
+30,Điểm danh,A11y,Trung bình,"Hàng buổi/lịch sử là div onClick; Xem tất cả là thẻ a không có href","Dùng Link/button",Đọc code
+31,Chi tiết buổi tập,Logic hiển thị,Trung bình,"Trận chưa diễn ra vẫn hiện khối Kết quả, Thành tích cá nhân và bình chọn Man of the Match","Chỉ hiện sau khi trận diễn ra",Chạy thử
+32,Chi tiết buổi tập,Nội dung,Thấp,"Tiêu đề MAN OF THE MATCH tiếng Anh; nhãn viết tắt Chưa TL, Không; số liệu cỡ 10px","Việt hoá, viết đầy đủ",Chạy thử + đọc code
+33,Chi tiết buổi tập,Contrast,Trung bình,"Chữ Quay lại, nhãn Bàn thắng/Kiến tạo, giờ phản hồi nhạt và nhỏ (dùng G.t3 ~1.9:1)","Dùng token --ink-3 đậm hơn",Chạy thử + đọc code
+34,Chi tiết buổi tập,UX,Trung bình,"Xác nhận hộ thành viên chỉ có chiều yes, không đổi được sang no; skeleton nền trắng không animation; minHeight 100vh trong vùng đã cuộn","Thêm chiều ngược lại; skeleton có pulse; bỏ minHeight",Đọc code
+35,Lịch sử điểm danh,Hiệu năng,Trung bình,"Tải tối đa 500 bản ghi rồi lọc phía client; xuất CSV không escape dấu phẩy/ngoặc kép trong Địa điểm","Phân trang server; escape CSV",Đọc code
+36,Bảng xếp hạng,Logic hiển thị,Cao,"Thanh cấp độ mâu thuẫn nhãn: thanh 55% nhưng nhãn 310 / 400 (77%)","Hiển thị điểm trong cấp / 200 cho khớp thanh",Chạy thử
+37,Bảng xếp hạng,Chức năng giả,Cao,"Pills Tháng này / Mùa giải / Mọi lúc là div không có onClick","Làm cho chạy hoặc bỏ",Đọc code + chạy thử
+38,Bảng xếp hạng,Layout,Trung bình,"Podium: tên bị ngắt mỗi chữ một dòng, huy chương rất nhỏ","Mở rộng ô tên, cắt tên bằng ellipsis",Chạy thử
+39,Bảng xếp hạng,Nội dung,Trung bình,"Điểm bị gắn đơn vị đ (273 đ) dễ nhầm với tiền; mỗi hàng ghi điểm hai lần","Dùng điểm/pt; bỏ lặp",Chạy thử
+40,Bảng xếp hạng,Logic hiển thị,Thấp,"Đúng 3 người thì danh sách lặp lại cả 3 người đã có ở podium; màu avatar đổi theo vị trí; podium chỉ hiện khi >=3 người","Ẩn danh sách khi rest rỗng; băm màu theo user_id",Đọc code
+41,Bảng xếp hạng,A11y,Trung bình,"Nút chuyển tháng chỉ có icon, không aria-label; toast lỗi tiếng Anh","Thêm aria-label; Việt hoá",Đọc code
+42,Tài chính,Bố cục,Trung bình,"Form Cài đặt thanh toán (ngân hàng/QR) nằm trên cùng, trước số dư quỹ (cả mobile và desktop)","Chuyển vào Cài đặt đội hoặc thu gọn",Chạy thử
+43,Tài chính,Nhất quán,Trung bình,"Số tiền khoản chi trong danh sách Chờ duyệt tô màu xanh như khoản thu","Dùng màu theo loại thu/chi",Chạy thử
+44,Tài chính (lịch),Layout,Trung bình,"Cột T2 rộng gấp đôi các cột khác do ô có ghi chú; lịch chỉ hiển thị khoản chi, không hiển thị thu","Dùng minmax(0,1fr) cho cột; hiển thị thu/chi",Chạy thử
+45,Tài chính,Dữ liệu thừa,Trung bình,"State transactions được tải (10 giao dịch) nhưng không render; isLoading không dùng để hiển thị; không có danh sách giao dịch cho thành viên dù mô tả mọi thành viên đều xem được","Hiển thị Giao dịch gần đây hoặc bỏ lệnh gọi API; thêm skeleton",Đọc code
+46,Tài chính,Hiệu năng,Cao,"Render cả nhánh mobile và desktop (md:hidden / hidden md:block) nên ExpenseCalendar, MonthlyFundChart mount hai lần, gọi API hai lần, DOM nhân đôi","Dùng một layout responsive bằng CSS grid",Chạy thử + console
+47,Tài chính / Admin,Nhãn sai,Cao,"Hàng chờ báo cáo chi tiêu bị gọi là Chờ xác nhận đóng quỹ; toast Đã duyệt khoản đóng quỹ; hai nơi duyệt trùng nhau (Tài chính và Admin)","Đặt tên Duyệt khoản chi; chỉ một nơi duyệt",Đọc code + chạy thử
+48,Tài chính,UX,Trung bình,"Duyệt chi không có bước xác nhận; modal từ chối không có label cho textarea; nút Báo cáo thu theo thành viên hiện cho mọi vai trò","Hiển thị rõ số tiền trước khi duyệt; label; kiểm tra quyền",Đọc code
+49,Tài chính,Hard-code,Thấp,"Màu số dư #ffb923 và bóng modal rgba(0,0,0,0.6) hard-code","Dùng token",Đọc code
+50,Biểu đồ thu chi,Data viz,Thấp,"Không có nhãn giá trị, trục hoặc tooltip; chú giải Thu/Chi nhạt; ở desktop cột bị kéo rất to","Thêm giá trị/tooltip, giới hạn chiều rộng",Chạy thử
+51,Báo cáo thu theo thành viên,UX,Cao,"Ô tiền sửa inline và lưu ngay khi onBlur nên chạm ra ngoài là lưu số liệu tài chính; ô td dùng onClick","Thêm nút Lưu/Hủy hoặc xác nhận",Đọc code
+52,Admin,Logic/Nhãn,Cao,"Nút cuối + Tạo khoản thu / lịch mới dẫn tới /app/finance, nơi không có chức năng này","Tách hai nút trỏ /app/campaigns và /app/attendance",Đọc code
+53,Admin,Điều hướng,Cao,"Không có lối vào Admin trên mobile (tab bar và MenuDrawer đều không có); sidebar desktop mới có badge","Thêm vào Hồ sơ/drawer kèm badge số chờ duyệt",Đọc code + chạy thử
+54,Admin,Nhất quán,Trung bình,"Hai hàng chờ tên gần giống nhau; từ chối khoản chi bắt buộc lý do nhưng từ chối đóng quỹ thì không; Miễn/Từ chối không xác nhận","Đặt tên rõ; thống nhất quy tắc",Đọc code
+55,Admin,Trạng thái tải,Thấp,"Không có skeleton; hiện Không có khoản nào chờ duyệt ngay khi chưa tải xong","Thêm trạng thái tải",Đọc code
+56,Admin,Layout,Trung bình,"Dòng thông tin chật (mô tả, số tiền, giờ trên một dòng); nút Từ chối xuống dòng lẻ","Tách dòng; cho nút dạng lưới",Chạy thử
+57,Đội bóng,Logic,Cao,"Đổi quyền cho phép chọn Chủ đội mà không cảnh báo (có thể là chuyển quyền sở hữu); thiếu vai trò manager trong ROLE_OPTIONS/ROLE_LABELS","Cảnh báo rõ khi cấp Chủ đội; bổ sung manager nếu có",Đọc code
+58,Đội bóng,Bug,Trung bình,"Hover của nút Sửa/Tạm dừng/Loại không hoạt động (gán .background thay vì .style.background)","Dùng class :hover hoặc sửa thành .style",Đọc code
+59,Đội bóng,UX,Trung bình,"Nút thao tác nhỏ (padding 6px 10px, chữ 12px), Loại nằm sát Sửa; chủ đội thấy nút Sửa/Tạm dừng/Loại trên chính mình khi kiểu id không khớp (mock: id số vs chuỗi); badge Tạm dừng bị cắt","Gom vào menu; kiểm tra so sánh id; sửa badge",Chạy thử + đọc code
+60,Đội bóng,Chức năng thiếu,Thấp,"Không có tìm kiếm/lọc, không có empty state; useEffect không phụ thuộc team?.id nên đổi đội không tải lại","Thêm tìm kiếm; thêm phụ thuộc",Đọc code
+61,Hồ sơ,Dữ liệu giả,Cao,"Ba chỉ số luôn là —; huy hiệu là danh sách tĩnh hiển thị như đã đạt cho mọi người (cả ô khoá)","Lấy dữ liệu thật hoặc bỏ phần này",Chạy thử + đọc code
+62,Hồ sơ,Chức năng giả,Trung bình,"Mục Thông báo và Về ứng dụng không có hành động (() => {})","Ẩn hoặc làm",Đọc code
+63,Hồ sơ,Bố cục,Trung bình,"Thông báo hạn thanh toán/điểm danh nằm trên cùng trước thẻ cá nhân, trùng thẻ điểm danh ở trang chủ","Gom thông báo về trang chủ",Chạy thử
+64,Hồ sơ,Nội dung,Thấp,"Thẻ điểm danh in nguyên session_time không định dạng (nếu backend trả ISO sẽ hiện chuỗi thô; chưa xác nhận với backend thật)","Định dạng ngày giờ",Chạy thử (dữ liệu mock)
+65,Hồ sơ,UX,Thấp,"Khối Zalo xếp hai thẻ cạnh nhau, trên màn hẹp ép cột trạng thái; Đăng xuất sát các mục cài đặt không xác nhận; sao chép mã mời không xử lý clipboard bị chặn; Đổi mã không cảnh báo","Xếp dọc; tách Đăng xuất; bắt lỗi clipboard",Đọc code
+66,Menu drawer,Điều hướng,Cao,"Trỏ tới /help và /about là hai route không tồn tại (404); không có Duyệt & quản lý; không có focus trap/role=dialog/Esc","Bỏ hoặc tạo trang; thêm mục; chuẩn hoá modal",Đọc code
+67,Header,Trùng lặp,Trung bình,"Tên đội hiện hai lần (cạnh logo và ở nút chuyển đội), header chật ở 390px","Chỉ giữ một chỗ trên mobile",Chạy thử
+68,Header,Chức năng chết,Thấp,"Props showSearch và createLabel không được AppLayout truyền nên tìm kiếm/nút tạo không bao giờ hiện","Xoá code hoặc truyền props",Đọc code
+69,Sidebar desktop,Bố cục,Cao,"Mặc định đóng, người dùng chỉ thấy một nút mũi tên nhỏ nên không biết có menu","Mặc định mở từ >=1024px và nhớ lựa chọn",Chạy thử
+70,Sidebar desktop,Nội dung,Trung bình,"Tiêu đề hiện My Football Team thay vì tên đội do đọc user.teamName không tồn tại","Đọc team.name",Chạy thử
+71,Sidebar / Header,Trùng lặp,Thấp,"Hai nút thu/mở sidebar cùng lúc; hai khối menu lặp code","Chỉ giữ một nút; tách NavLink",Chạy thử + đọc code
+72,Bottom tab,Điều hướng,Trung bình,"Chỉ 5 tab, có BXH nhưng không có Tài chính/Duyệt","Xem lại thứ tự ưu tiên tab",Đọc code
+73,Đăng nhập,A11y,Cao,"label không có htmlFor, input không có id/name/autocomplete nên trình quản lý mật khẩu và trình đọc màn hình không nhận","Thêm htmlFor, autoComplete tel/current-password/new-password",Đọc code
+74,Đăng nhập,UX,Trung bình,"Không có nút hiện/ẩn mật khẩu; chặn mật khẩu <8 ký tự ngay ở form đăng nhập (tài khoản cũ có thể không vào được); lỗi native và lỗi tiếng Anh (Login failed)","Thêm nút mắt; chỉ kiểm tra độ dài khi đăng ký; Việt hoá",Đọc code
+75,Đăng nhập,Nội dung,Thấp,"Cờ emoji làm tiền tố số điện thoại không hiển thị trên Windows; lỗi không có role=alert","Dùng +84 hoặc SVG; thêm role=alert",Đọc code
+76,Đăng ký,UX,Thấp,"Bắt buộc ngày sinh mà không giải thích lý do (phần cuối form chưa đọc)","Thêm giải thích hoặc bỏ",Đọc code
+77,Onboarding,Nhất quán,Thấp,"Trang Join: spinner fallback viền trắng trên nền trắng (vô hình); sau khi tham gia chuyển tới /app/attendance trong khi nơi khác về /app/home; lỗi dùng p đỏ 13px không role=alert; label không gắn input","Đổi màu spinner; thống nhất đích; role=alert; htmlFor",Đọc code
+78,Onboarding,Nhất quán,Thấp,"Hai nút lựa chọn dùng style inline, không có hover/focus riêng","Dùng .btn/.card",Đọc code
+79,PWA manifest,PWA,Cao,"theme_color #3D5A50 và background #FFFCF9 (palette cũ) lệch #12B76A; start_url /app/finance thay vì /app/home; shortcut dùng ?action=... mà không thấy được xử lý","Đồng bộ màu; start_url /app/home; trỏ shortcut tới route thật hoặc xử lý action",Đọc code
+80,Toàn app,Contrast,Cao,"--ink-4 #A9B4C2 (~2:1) cho nhãn tab; --ink-3 (~3.6:1) cho chữ 11–13px; nút primary chữ trắng trên #12B76A (~2.6:1); bảng màu G copy từng trang với t3 rgba(...,0.30) ~1.9:1","Dùng chữ đậm hơn, nền nút brand-600/700; bỏ bảng G",Đọc code
+81,Toàn app,Hiệu năng/DOM,Cao,"Render đôi mobile + desktop (md:hidden/hidden md:block) ở Điểm danh, BXH, Khoản thu, Tài chính, Hồ sơ","Một layout responsive bằng CSS",Đọc code + console
+82,Toàn app,Design system,Cao,"Hai hệ style song song: palette cũ trong tailwind.config (espresso/cream/sage, font Geist/Clash không nạp) và component Button/Card/Badge dùng palette cũ, trong khi trang dùng class .btn/token mới","Thống nhất theo token mới, xoá palette cũ",Đọc code
+83,Toàn app,A11y,Cao,"0 role=dialog/aria-modal; chỉ 10 aria-label; 12 chỗ div/a/span onClick; 9 thẻ img thiếu alt","Dùng button/Link, thêm role và focus trap, alt",Đọc code
+84,Toàn app,Modal,Trung bình,"Mỗi trang một kiểu modal (bottom-sheet nền 0.85, modal giữa 0.6/0.5, nút đóng khác nhau); không Esc/focus trap","Làm component Modal/Sheet dùng chung",Đọc code
+85,Toàn app,Nhất quán,Trung bình,"Layout không thống nhất: team/session/history không max-width 1100 và dùng padding riêng; tiêu đề h1 cỡ/độ đậm khác nhau","Dùng screen-body/page-h cho mọi trang",Đọc code
+86,Toàn app,Trạng thái tải,Trung bình,"Skeleton thiếu hoặc không animation; hiện trạng thái trống giả trước khi có dữ liệu","Thêm skeleton thống nhất",Đọc code
+87,Toàn app,Nội dung,Thấp,"Thông báo lỗi lẫn tiếng Anh (Failed to load leaderboard, Login failed, active)","Việt hoá",Đọc code
+88,Toàn app,Chữ nhỏ,Trung bình,"51 chỗ fontSize <=11px và 4 chỗ text-[<=11px]","Tối thiểu 12px, ưu tiên 13px",Đọc code
+89,Toàn app,Emoji,Thấp,"Dùng emoji làm icon dù đã có phosphor-react; hiển thị khác nhau giữa thiết bị","Dùng một bộ icon",Đọc code
+90,Toàn app,Code,Thấp,"1167 style inline so với 760 className; font nạp hai lần (@import và link); dùng confirm() gốc ở QRCodeSettings; nhiều console.log ở login","Chuyển dần sang class; bỏ nạp trùng; modal xác nhận chung; bỏ log",Đọc code
+91,Toàn app,Dev,Thấp,"Banner lỗi Next dev (N Issues) chỉ là lỗi gọi API do backend chưa chạy, không phải lỗi giao diện","Không cần sửa",Chạy thử

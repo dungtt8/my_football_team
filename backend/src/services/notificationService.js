@@ -3,6 +3,7 @@ const inngest = require('../config/inngest');
 const zaloService = require('./zaloService');
 const logger = require('../utils/logger');
 const { getTeamUsers } = require('../utils/teamUsers');
+const { motmDeadline } = require('../utils/motm');
 const { buildTextFromTemplate } = require('../templates/zaloTemplates');
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
@@ -293,6 +294,239 @@ class NotificationService {
       });
       throw error;
     }
+  }
+
+  /**
+   * Send attendance stats (yes/no names + names not responded) to all active members for matches
+   * starting in ~2 hours. Stateless: the cron runs every 5 minutes and each run
+   * only covers one aligned 5-minute slice, so a match is picked up once.
+   */
+  async sendPreMatchSummaries() {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(Math.floor((Date.now() + 2 * 60 * 60 * 1000) / SLICE) * SLICE);
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await db('attendance_sessions')
+      .where({ session_type: 'match', status: 'active' })
+      .where('session_date', '>=', start)
+      .where('session_date', '<', end);
+
+    let sent = 0;
+    for (const session of sessions) {
+      const members = await getTeamUsers(session.team_id, { status: 'active' });
+      const records = await db('attendance_checkins')
+        .where({ session_id: session.id })
+        .select('user_id', 'response');
+      const responseOf = new Map(records.map(r => [String(r.user_id), r.response]));
+
+      const yes = members.filter(m => responseOf.get(String(m.id)) === 'yes');
+      const no = members.filter(m => responseOf.get(String(m.id)) === 'no');
+      const pending = members.filter(m => !['yes', 'no'].includes(responseOf.get(String(m.id))));
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh'
+        }),
+        location: session.location || 'TBD',
+        yes_names: yes.map(m => m.full_name),
+        no_names: no.map(m => m.full_name),
+        pending_names: pending.map(m => m.full_name)
+      };
+
+      // Send to every active member (yes, no and not responded)
+      for (const member of members) {
+        if (!member.zalo_user_id) continue;
+        try {
+          await this.sendZaloMessage(member.zalo_user_id, 'MATCH_ATTENDANCE_SUMMARY', params);
+          sent++;
+          await sleep(150);
+        } catch (error) {
+          logger.error('Failed to send pre-match summary', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  /**
+   * ~2 hours after a match's start time, remind attending members who have not
+   * yet logged goals/assists. Stateless like the pre-match summary: each 5-minute
+   * cron run covers one aligned slice, so a match is picked up once.
+   */
+  async sendPostMatchPerformanceReminders() {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(Math.floor((Date.now() - 2 * 60 * 60 * 1000) / SLICE) * SLICE);
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await db('attendance_sessions')
+      .where({ session_type: 'match' })
+      .whereNot('status', 'cancelled')
+      .where('session_date', '>=', start)
+      .where('session_date', '<', end);
+
+    let sent = 0;
+    for (const session of sessions) {
+      const members = await getTeamUsers(session.team_id, { status: 'active' });
+      const yesRows = await db('attendance_checkins')
+        .where({ session_id: session.id, response: 'yes' }).select('user_id');
+      const loggedRows = await db('match_performances')
+        .where({ session_id: session.id }).select('user_id');
+      const attending = new Set(yesRows.map(r => String(r.user_id)));
+      const done = new Set(loggedRows.map(r => String(r.user_id)));
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh'
+        }),
+        location: session.location || 'TBD'
+      };
+
+      for (const member of members) {
+        const id = String(member.id);
+        if (!member.zalo_user_id || !attending.has(id) || done.has(id)) continue;
+        try {
+          await this.sendZaloMessage(member.zalo_user_id, 'MATCH_PERFORMANCE_REMINDER', params);
+          sent++;
+          await sleep(150);
+        } catch (error) {
+          logger.error('Failed to send performance reminder', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  /**
+   * ~12 hours after a match starts (well before the 19:00 next-day MOTM deadline), remind
+   * attending members who have not voted yet. Stateless like the other reminders.
+   */
+  async sendMotmVoteReminders() {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(Math.floor((Date.now() - 12 * 60 * 60 * 1000) / SLICE) * SLICE);
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await db('attendance_sessions')
+      .where({ session_type: 'match' })
+      .whereNot('status', 'cancelled')
+      .where('session_date', '>=', start)
+      .where('session_date', '<', end);
+
+    let sent = 0;
+    for (const session of sessions) {
+      sent += (await this.remindMotmForSession(session)).sent;
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  /**
+   * Zalo reminder to attending members of one match who have not voted MOTM yet.
+   * Shared by the scheduled job and the manager's manual button.
+   */
+  async remindMotmForSession(session) {
+    const baseUrl = process.env.FRONTEND_URL || 'https://myteam.revonexus.net';
+    const members = await getTeamUsers(session.team_id, { status: 'active' });
+    const yesRows = await db('attendance_checkins')
+      .where({ session_id: session.id, response: 'yes' }).select('user_id');
+    const voteRows = await db('motm_votes')
+      .where({ session_id: session.id }).select('voter_id');
+    const attending = new Set(yesRows.map(r => String(r.user_id)));
+    const voted = new Set(voteRows.map(r => String(r.voter_id)));
+    const deadline = motmDeadline(session.session_date).getTime();
+    const params = {
+      session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh'
+      }),
+      location: session.location || 'TBD',
+      hours_left: Math.max(1, Math.ceil((deadline - Date.now()) / 3600000)),
+      link: `${baseUrl}/app/attendance/sessions/${session.id}`
+    };
+
+    const targets = members.filter(
+      m => m.zalo_user_id && attending.has(String(m.id)) && !voted.has(String(m.id))
+    );
+    let sent = 0;
+    let failed = 0;
+    for (const member of targets) {
+      try {
+        await this.sendZaloMessage(member.zalo_user_id, 'MOTM_VOTE_REMINDER', params);
+        sent++;
+        await sleep(150);
+      } catch (error) {
+        failed++;
+        logger.error('Failed to send MOTM vote reminder', {
+          member_id: member.id,
+          session_id: session.id,
+          error: error.message
+        });
+      }
+    }
+    return { sent, failed, total: targets.length };
+  }
+
+  /**
+   * Announce today's birthdays (Vietnam time) to every active member of each
+   * team, and send a greeting to the birthday person.
+   */
+  async sendBirthdayNotifications() {
+    const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' }); // YYYY-MM-DD
+    const todayMd = today.slice(5);
+    // In non-leap years, Feb 29 birthdays are celebrated on Feb 28
+    const year = Number(today.slice(0, 4));
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const matchLeapDay = todayMd === '02-28' && !isLeap;
+
+    const teams = await db('teams').whereNull('deleted_at').select('id');
+
+    let birthdays = 0;
+    let sent = 0;
+    // Members of several teams must not get the same message twice
+    const sentKeys = new Set();
+    for (const team of teams) {
+      const members = await getTeamUsers(team.id, {
+        status: 'active',
+        columns: ['u.id', 'u.zalo_user_id', 'u.full_name', db.raw("to_char(u.birth_date, 'YYYY-MM-DD') as birth_date")]
+      });
+      const celebrants = members.filter(m => {
+        if (!m.birth_date) return false;
+        const md = m.birth_date.slice(5, 10);
+        return md === todayMd || (matchLeapDay && md === '02-29');
+      });
+      if (celebrants.length === 0) continue;
+      birthdays += celebrants.length;
+
+      const celebrantIds = new Set(celebrants.map(m => String(m.id)));
+      const names = celebrants.map(m => m.full_name);
+
+      for (const member of members) {
+        if (!member.zalo_user_id) continue;
+        const isCelebrant = celebrantIds.has(String(member.id));
+        const key = `${member.zalo_user_id}:${isCelebrant ? 'self' : names.join('|')}`;
+        if (sentKeys.has(key)) continue;
+        sentKeys.add(key);
+        try {
+          await this.sendZaloMessage(
+            member.zalo_user_id,
+            isCelebrant ? 'BIRTHDAY_GREETING' : 'BIRTHDAY_ANNOUNCEMENT',
+            isCelebrant ? { name: member.full_name } : { names }
+          );
+          sent++;
+          await sleep(150);
+        } catch (error) {
+          logger.error('Failed to send birthday notification', {
+            member_id: member.id,
+            team_id: team.id,
+            error: error.message
+          });
+        }
+      }
+    }
+    return { birthdays, sent };
   }
 }
 

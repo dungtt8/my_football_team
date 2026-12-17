@@ -3,7 +3,11 @@ import { PrismaService } from '../../prisma/prisma.service';
 import { ZaloService } from '../zalo/zalo.service';
 import { TeamUsersService } from '../../common/services/team-users.service';
 import logger from '../../common/utils/logger';
-import { bi, toNum } from '../../common/utils/helpers';
+import { bi, toNum, currentMonthString } from '../../common/utils/helpers';
+import { motmDeadline } from '../../common/utils/motm';
+import { buildTextFromTemplate } from '../../common/utils/zalo-templates';
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
  * Port of backend/src/services/notificationService.js.
@@ -30,6 +34,13 @@ export class NotificationService {
     params: any,
   ): Promise<any> {
     try {
+      if (!zaloUserId) {
+        logger.warn('Zalo message send skipped', {
+          template_id: templateId,
+          reason: 'zaloUserId is required (received null/undefined)',
+        });
+        throw new Error('zaloUserId is required (received null/undefined)');
+      }
       const user = await this.prisma.users.findFirst({
         where: { zalo_user_id: zaloUserId },
       });
@@ -42,7 +53,8 @@ export class NotificationService {
         });
         throw new Error(err);
       }
-      const response = await this.zalo.sendZNS(zaloUserId, templateId, params);
+      const text = buildTextFromTemplate(templateId, params);
+      const response = await this.zalo.sendMessage(zaloUserId, text);
       logger.info('Zalo message queued successfully', {
         zalo_user_id: zaloUserId,
         template_id: templateId,
@@ -57,6 +69,44 @@ export class NotificationService {
       });
       throw error;
     }
+  }
+
+  /** Send a templated Zalo message to many chat ids (rate-limited). */
+  async sendBatchNotifications(
+    zaloUserIds: string[],
+    templateId: string,
+    params: any,
+  ): Promise<{ successful: any[]; failed: any[] }> {
+    const results: { successful: any[]; failed: any[] } = {
+      successful: [],
+      failed: [],
+    };
+    const users = await this.prisma.users.findMany({
+      where: { zalo_user_id: { in: zaloUserIds } },
+      select: { zalo_user_id: true },
+    });
+    const found = new Set(users.map((u: any) => u.zalo_user_id));
+    const text = buildTextFromTemplate(templateId, params);
+
+    for (const zaloUserId of zaloUserIds) {
+      if (!found.has(zaloUserId)) {
+        results.failed.push({ zalo_user_id: zaloUserId, error: 'User not found' });
+        continue;
+      }
+      try {
+        const response = await this.zalo.sendMessage(zaloUserId, text);
+        results.successful.push({ zalo_user_id: zaloUserId, response });
+        await sleep(150); // stay under Zalo's per-minute message limit
+      } catch (error: any) {
+        results.failed.push({ zalo_user_id: zaloUserId, error: error.message });
+        logger.error('Failed to send batch notification to user', {
+          zalo_user_id: zaloUserId,
+          template_id: templateId,
+          error: error.message,
+        });
+      }
+    }
+    return results;
   }
 
   async sendInternalNotification(
@@ -126,23 +176,26 @@ export class NotificationService {
     const members = await this.teamUsers.getTeamUsers(team_id, {
       status: 'active',
     });
-    for (const member of members) {
-      try {
-        await this.sendInternalNotification(
-          member.id,
-          title ? `${title}: ${message}` : message,
-          data || {},
-          team_id,
-        );
-        results.successful++;
-      } catch (error: any) {
-        results.failed++;
-        logger.error('Failed to broadcast notification to member', {
-          team_id,
+    if (members.length === 0) return results;
+
+    const finalMessage = title ? `${title}: ${message}` : message;
+    try {
+      await this.prisma.notifications.createMany({
+        data: members.map((member: any) => ({
           user_id: member.id,
-          error: error.message,
-        });
-      }
+          team_id: bi(team_id),
+          message: finalMessage,
+          metadata: data || {},
+          is_read: false,
+        })),
+      });
+      results.successful = members.length;
+    } catch (error: any) {
+      results.failed = members.length;
+      logger.error('Failed to broadcast notification', {
+        team_id,
+        error: error.message,
+      });
     }
     logger.info('Broadcast notification completed', {
       team_id,
@@ -199,6 +252,288 @@ export class NotificationService {
     }
   }
 
+  // ── Pre-match attendance summary ────────────────────────────────────────────
+
+  /**
+   * Sends the attendance stats (yes/no counts + names, plus the names of
+   * members who have not responded) to all active members for
+   * matches starting in ~2 hours. Stateless: the cron runs every 5 minutes and
+   * each run only covers one aligned 5-minute slice, so a match is picked up
+   * exactly once.
+   */
+  async sendPreMatchSummaries(): Promise<{ sessions: number; sent: number }> {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(
+      Math.floor((Date.now() + 2 * 60 * 60 * 1000) / SLICE) * SLICE,
+    );
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await this.prisma.attendance_sessions.findMany({
+      where: {
+        session_type: 'match',
+        status: 'active',
+        session_date: { gte: start, lt: end },
+      },
+    });
+
+    let sent = 0;
+    for (const session of sessions) {
+      const members = await this.teamUsers.getTeamUsers(session.team_id, {
+        status: 'active',
+      });
+      const records = await this.prisma.attendance_checkins.findMany({
+        where: { session_id: session.id },
+        select: { user_id: true, response: true },
+      });
+      const responseOf = new Map(
+        records.map((r: any) => [String(r.user_id), r.response]),
+      );
+
+      const yes = members.filter((m: any) => responseOf.get(String(m.id)) === 'yes');
+      const no = members.filter((m: any) => responseOf.get(String(m.id)) === 'no');
+      const pending = members.filter(
+        (m: any) => !['yes', 'no'].includes(responseOf.get(String(m.id)) as string),
+      );
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }),
+        location: session.location || 'TBD',
+        yes_names: yes.map((m: any) => m.full_name),
+        no_names: no.map((m: any) => m.full_name),
+        pending_names: pending.map((m: any) => m.full_name),
+      };
+
+      // Send to every active member (yes, no and not responded)
+      for (const member of members) {
+        if (!member.zalo_user_id) continue;
+        try {
+          await this.sendZaloMessage(
+            member.zalo_user_id,
+            'MATCH_ATTENDANCE_SUMMARY',
+            params,
+          );
+          sent++;
+          await sleep(150);
+        } catch (error: any) {
+          logger.error('Failed to send pre-match summary', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message,
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  // ── Post-match performance reminder ─────────────────────────────────────────
+
+  /**
+   * ~2 hours after a match's start time, remind attending members who have not
+   * yet logged goals/assists. Stateless like the pre-match summary: each 5-minute
+   * cron run covers one aligned slice, so a match is picked up exactly once.
+   */
+  async sendPostMatchPerformanceReminders(): Promise<{ sessions: number; sent: number }> {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(
+      Math.floor((Date.now() - 2 * 60 * 60 * 1000) / SLICE) * SLICE,
+    );
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await this.prisma.attendance_sessions.findMany({
+      where: {
+        session_type: 'match',
+        status: { not: 'cancelled' },
+        session_date: { gte: start, lt: end },
+      },
+    });
+
+    let sent = 0;
+    for (const session of sessions) {
+      const [members, yesRecords, logged] = await Promise.all([
+        this.teamUsers.getTeamUsers(session.team_id, { status: 'active' }),
+        this.prisma.attendance_checkins.findMany({
+          where: { session_id: session.id, response: 'yes' },
+          select: { user_id: true },
+        }),
+        this.prisma.raw<any[]>(
+          'SELECT user_id FROM match_performances WHERE session_id = $1',
+          session.id,
+        ),
+      ]);
+      const attending = new Set(yesRecords.map((r: any) => String(r.user_id)));
+      const done = new Set(logged.map((r: any) => String(r.user_id)));
+      const params = {
+        session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+          timeZone: 'Asia/Ho_Chi_Minh',
+        }),
+        location: session.location || 'TBD',
+      };
+
+      for (const member of members) {
+        const id = String(member.id);
+        if (!member.zalo_user_id || !attending.has(id) || done.has(id)) continue;
+        try {
+          await this.sendZaloMessage(member.zalo_user_id, 'MATCH_PERFORMANCE_REMINDER', params);
+          sent++;
+          await sleep(150);
+        } catch (error: any) {
+          logger.error('Failed to send performance reminder', {
+            member_id: member.id,
+            session_id: session.id,
+            error: error.message,
+          });
+        }
+      }
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  /**
+   * ~12 hours after a match starts (well before the 19:00 next-day MOTM deadline), remind
+   * attending members who have not voted yet. Stateless like the other reminders.
+   */
+  async sendMotmVoteReminders(): Promise<{ sessions: number; sent: number }> {
+    const SLICE = 5 * 60 * 1000;
+    const end = new Date(
+      Math.floor((Date.now() - 12 * 60 * 60 * 1000) / SLICE) * SLICE,
+    );
+    const start = new Date(end.getTime() - SLICE);
+
+    const sessions = await this.prisma.attendance_sessions.findMany({
+      where: {
+        session_type: 'match',
+        status: { not: 'cancelled' },
+        session_date: { gte: start, lt: end },
+      },
+    });
+
+    let sent = 0;
+    for (const session of sessions) {
+      sent += (await this.remindMotmForSession(session)).sent;
+    }
+    return { sessions: sessions.length, sent };
+  }
+
+  /**
+   * Zalo reminder to attending members of one match who have not voted MOTM yet.
+   * Shared by the scheduled job and the manager's manual button.
+   */
+  async remindMotmForSession(session: any): Promise<{ sent: number; failed: number; total: number }> {
+    const baseUrl = process.env.FRONTEND_URL || 'https://myteam.revonexus.net';
+    const [members, yesRecords, votes] = await Promise.all([
+      this.teamUsers.getTeamUsers(session.team_id, { status: 'active' }),
+      this.prisma.attendance_checkins.findMany({
+        where: { session_id: session.id, response: 'yes' },
+        select: { user_id: true },
+      }),
+      this.prisma.raw<any[]>(
+        'SELECT voter_id FROM motm_votes WHERE session_id = $1',
+        session.id,
+      ),
+    ]);
+    const attending = new Set(yesRecords.map((r: any) => String(r.user_id)));
+    const voted = new Set(votes.map((r: any) => String(r.voter_id)));
+    const deadline = motmDeadline(session.session_date).getTime();
+    const params = {
+      session_time: new Date(session.session_date).toLocaleString('vi-VN', {
+        timeZone: 'Asia/Ho_Chi_Minh',
+      }),
+      location: session.location || 'TBD',
+      hours_left: Math.max(1, Math.ceil((deadline - Date.now()) / 3600000)),
+      link: `${baseUrl}/app/attendance/sessions/${session.id}`,
+    };
+
+    const targets = members.filter(
+      (m: any) => m.zalo_user_id && attending.has(String(m.id)) && !voted.has(String(m.id)),
+    );
+    let sent = 0;
+    let failed = 0;
+    for (const member of targets) {
+      try {
+        await this.sendZaloMessage(member.zalo_user_id, 'MOTM_VOTE_REMINDER', params);
+        sent++;
+        await sleep(150);
+      } catch (error: any) {
+        failed++;
+        logger.error('Failed to send MOTM vote reminder', {
+          member_id: member.id,
+          session_id: session.id,
+          error: error.message,
+        });
+      }
+    }
+    return { sent, failed, total: targets.length };
+  }
+
+  /**
+   * Announce today's birthdays (Vietnam time) to every active member of each
+   * team, and send a greeting to the birthday person.
+   */
+  async sendBirthdayNotifications(): Promise<{ birthdays: number; sent: number }> {
+    const today = new Date().toLocaleDateString('en-CA', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+    }); // YYYY-MM-DD
+    const todayMd = today.slice(5);
+    // In non-leap years, Feb 29 birthdays are celebrated on Feb 28
+    const year = Number(today.slice(0, 4));
+    const isLeap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const matchLeapDay = todayMd === '02-28' && !isLeap;
+
+    const teams = await this.prisma.teams.findMany({
+      where: { deleted_at: null },
+      select: { id: true },
+    });
+
+    let birthdays = 0;
+    let sent = 0;
+    // Members of several teams must not get the same message twice
+    const sentKeys = new Set<string>();
+    for (const team of teams) {
+      const members = await this.teamUsers.getTeamUsers(team.id, {
+        status: 'active',
+        columns: ['u.id', 'u.zalo_user_id', 'u.full_name', 'u.birth_date'],
+      });
+      const celebrants = members.filter(
+        (m: any) => {
+          if (!m.birth_date) return false;
+          const md = new Date(m.birth_date).toISOString().slice(5, 10);
+          return md === todayMd || (matchLeapDay && md === '02-29');
+        },
+      );
+      if (celebrants.length === 0) continue;
+      birthdays += celebrants.length;
+
+      const celebrantIds = new Set(celebrants.map((m: any) => String(m.id)));
+      const names = celebrants.map((m: any) => m.full_name);
+
+      for (const member of members) {
+        if (!member.zalo_user_id) continue;
+        const isCelebrant = celebrantIds.has(String(member.id));
+        const key = `${member.zalo_user_id}:${isCelebrant ? 'self' : names.join('|')}`;
+        if (sentKeys.has(key)) continue;
+        sentKeys.add(key);
+        try {
+          await this.sendZaloMessage(
+            member.zalo_user_id,
+            isCelebrant ? 'BIRTHDAY_GREETING' : 'BIRTHDAY_ANNOUNCEMENT',
+            isCelebrant ? { name: member.full_name } : { names },
+          );
+          sent++;
+          await sleep(150);
+        } catch (error: any) {
+          logger.error('Failed to send birthday notification', {
+            member_id: member.id,
+            team_id: team.id,
+            error: error.message,
+          });
+        }
+      }
+    }
+    return { birthdays, sent };
+  }
+
   // ── Finance approval handlers (from inngest/handlers/financeEvents.js) ──────
 
   private async onApprovalPending(data: any): Promise<void> {
@@ -217,7 +552,7 @@ export class NotificationService {
     if (!submitter) throw new Error(`Submitter ${submitterId} not found`);
 
     const coManagers = await this.teamUsers.getTeamUsers(team_id, {
-      role: 'co_manager',
+      role: ['owner', 'co_manager'],
       status: 'active',
     });
     for (const coManager of coManagers) {
@@ -308,8 +643,9 @@ export class NotificationService {
       });
     }
 
-    // FUND_UPDATED to everyone else
+    // FUND_UPDATED to team managers (owner + co_manager) except the submitter
     const members = await this.teamUsers.getTeamUsers(team_id, {
+      role: ['owner', 'co_manager'],
       status: 'active',
       excludeUserId: submitterId,
     });
@@ -404,7 +740,7 @@ export class NotificationService {
     if (!campaign) throw new Error(`Campaign ${campaign_id} not found`);
 
     const coManagers = await this.teamUsers.getTeamUsers(team_id, {
-      role: 'co_manager',
+      role: ['owner', 'co_manager'],
       status: 'active',
     });
     for (const coManager of coManagers) {
@@ -520,16 +856,70 @@ export class NotificationService {
   }
 
   /**
-   * The original Inngest onSessionClosed handler read from an `attendance_records`
-   * table that does not exist in any migration, so it errored out before doing
-   * anything (fire-and-forget, so the error was swallowed). Point awarding for a
-   * closed session is handled synchronously in AttendanceService.closeSession via
-   * CheckinService.awardPointsForSession. This is therefore a safe no-op.
+   * Port of onSessionClosedHandler: members who did not answer 'yes' are
+   * marked absent ('no') with a -5 point penalty, then everyone gets a summary.
    */
   private async onSessionClosed(data: any): Promise<void> {
-    logger.info('attendance.session_closed event received (no-op)', {
-      session_id: data?.session_id,
-      team_id: data?.team_id,
+    const { session_id, team_id } = data;
+    const session = await this.prisma.attendance_sessions.findFirst({
+      where: { id: bi(session_id), team_id: bi(team_id) },
     });
+    if (!session) throw new Error(`Session ${session_id} not found`);
+
+    const members = await this.teamUsers.getTeamUsers(team_id, {
+      status: 'active',
+    });
+    const records = await this.prisma.attendance_checkins.findMany({
+      where: { session_id: bi(session_id) },
+      select: { user_id: true, response: true },
+    });
+    const attended = new Set(
+      records.filter((r: any) => r.response === 'yes').map((r: any) => String(r.user_id)),
+    );
+
+    const month = currentMonthString();
+    const now = new Date();
+    const absentees = members.filter((m: any) => !attended.has(String(m.id)));
+    if (absentees.length > 0) {
+      const ids = absentees.map((m: any) => bi(m.id));
+      await this.prisma.attendance_checkins.updateMany({
+        where: { session_id: bi(session_id), user_id: { in: ids } },
+        data: { response: 'no', responded_at: now, updated_at: now },
+      });
+      await this.prisma.user_points.createMany({
+        data: ids.map((id: any) => ({
+          user_id: id,
+          team_id: bi(team_id),
+          points: -5,
+          reason: 'absence_penalty',
+          month,
+          created_at: now,
+        })),
+      });
+    }
+
+    const stats = {
+      attended_count: attended.size,
+      absent_count: absentees.length,
+      total_members: members.length,
+    };
+    for (const member of members) {
+      try {
+        await this.sendZaloMessage(member.zalo_user_id, 'SESSION_CLOSED_SUMMARY', {
+          session_type: session.session_type === 'training' ? 'Training' : 'Match',
+          attended_count: stats.attended_count.toString(),
+          absent_count: stats.absent_count.toString(),
+          total_members: stats.total_members.toString(),
+          user_status: attended.has(String(member.id)) ? 'attended' : 'absent',
+        });
+      } catch (error: any) {
+        logger.error('Failed to send session closed summary', {
+          member_id: member.id,
+          team_id,
+          session_id,
+          error: error.message,
+        });
+      }
+    }
   }
 }

@@ -1,11 +1,11 @@
 'use client'
 
-import React, { useEffect, useState, useCallback } from 'react'
-import { useRouter } from 'next/navigation'
+import React, { useEffect, useState } from 'react'
 import { useAuth } from '@/hooks/useAuth'
 import { useAttendance, LeaderboardEntry } from '@/hooks/useAttendance'
 import { useToast } from '@/hooks/useToast'
 import { CaretLeft, CaretRight } from 'phosphor-react'
+import { Viewport } from '@/components/Common/Viewport'
 
 const AVATAR_GRADS = [
     'linear-gradient(135deg,#FFB27A,#FF7A1A)',
@@ -30,43 +30,39 @@ const getInitials = (name: string) =>
 
 const getPoints = (e?: LeaderboardEntry) => e?.total_points ?? e?.points ?? 0
 
+const POINTS_PER_LEVEL = 200
+
+const nowYearMonth = () => {
+    const now = new Date()
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+}
+
 export default function LeaderboardPage() {
-    const router = useRouter()
-    const { user, isLoading: authLoading } = useAuth()
+    const { user, team, isLoading: authLoading } = useAuth()
     const { toast } = useToast()
-    const { getLeaderboard, getHistoricalLeaderboard } = useAttendance()
-
-    const [entries, setEntries] = useState<LeaderboardEntry[]>([])
-    const [currentMonth, setCurrentMonth] = useState<string>(() => {
-        const now = new Date()
-        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
-    })
-    const [isLoading, setIsLoading] = useState(true)
-
-    const nowYearMonth = () => {
-        const now = new Date()
-        return now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0')
-    }
-
-    const loadLeaderboard = useCallback(async () => {
-        setIsLoading(true)
-        try {
-            const data = currentMonth === nowYearMonth()
-                ? await getLeaderboard()
-                : await getHistoricalLeaderboard(currentMonth)
-            setEntries(data || [])
-        } catch (error) {
-            console.error('Error loading leaderboard:', error)
-            toast('Failed to load leaderboard', 'error')
-        } finally {
-            setIsLoading(false)
-        }
-    }, [currentMonth, user?.id])
+    const { getHistoricalLeaderboard } = useAttendance()
+    const teamId = team?.id
+    const userId = user?.id
+    const [currentMonth, setCurrentMonth] = useState(nowYearMonth)
+    const [result, setResult] = useState<{ month: string; teamId?: string; entries: LeaderboardEntry[] } | null>(null)
+    const currentResult = result?.month === currentMonth && result.teamId === teamId ? result : null
+    const isLoading = authLoading || !currentResult
+    const entries = currentResult?.entries ?? []
 
     useEffect(() => {
-        if (authLoading || !currentMonth) return
-        loadLeaderboard()
-    }, [currentMonth, authLoading])
+        if (authLoading || userId == null) return
+
+        let ignore = false
+        getHistoricalLeaderboard(currentMonth).then(data => {
+            if (!ignore) setResult({ month: currentMonth, teamId, entries: data })
+        }).catch(() => {
+            if (ignore) return
+            setResult({ month: currentMonth, teamId, entries: [] })
+            toast('Không thể tải bảng xếp hạng', 'error')
+        })
+
+        return () => { ignore = true }
+    }, [currentMonth, teamId, userId, authLoading, getHistoricalLeaderboard, toast])
 
     const goToPreviousMonth = () => {
         const [year, month] = currentMonth.split('-')
@@ -94,7 +90,7 @@ export default function LeaderboardPage() {
         return date.toLocaleDateString('vi-VN', { month: 'long', year: 'numeric' })
     }
 
-    const isMe = (e: LeaderboardEntry) => (e.user_id || e.userId) === user?.id
+    const isMe = (e: LeaderboardEntry) => userId != null && String(e.user_id ?? e.userId) === String(userId)
 
     const top3 = entries.slice(0, 3)
     const rest = entries.slice(3)
@@ -102,10 +98,10 @@ export default function LeaderboardPage() {
     // Level card from current user's points
     const meEntry = entries.find(isMe)
     const mePoints = getPoints(meEntry)
-    const level = Math.floor(mePoints / 200) + 1
-    const intoLevel = mePoints % 200
-    const pct = Math.round((intoLevel / 200) * 100)
-    const toNext = 200 - intoLevel
+    const level = Math.floor(mePoints / POINTS_PER_LEVEL) + 1
+    const intoLevel = mePoints % POINTS_PER_LEVEL
+    const pct = (intoLevel * 100) / POINTS_PER_LEVEL
+    const toNext = POINTS_PER_LEVEL - intoLevel
 
     const renderRows = (list: LeaderboardEntry[]) => list.map((entry, i) => {
         const rank = entries.indexOf(entry) + 1
@@ -133,22 +129,23 @@ export default function LeaderboardPage() {
 
     // ---- Reusable pieces ----
 
-    const pillsAndNavEl = (
+    const monthNavEl = (
         <>
-            <div className="pills">
-                <div className="pill on">Tháng này</div>
-                <div className="pill">Mùa giải</div>
-                <div className="pill">Mọi lúc</div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 14 }}>
-                <button onClick={goToPreviousMonth} style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--ink-3)' }}>
+            <div role="group" aria-label="Chọn tháng xếp hạng" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+                <button type="button" aria-label="Tháng trước" onClick={goToPreviousMonth} style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--ink-3)' }}>
                     <CaretLeft size={18} weight="bold" />
                 </button>
-                <span style={{ fontSize: 14, fontWeight: 600, minWidth: 150, textAlign: 'center' }}>{formatMonthDisplay(currentMonth)}</span>
-                <button onClick={goToNextMonth} disabled={!canGoNext()} style={{ background: 'transparent', border: 'none', cursor: canGoNext() ? 'pointer' : 'not-allowed', display: 'flex', color: 'var(--ink-3)', opacity: canGoNext() ? 1 : 0.4 }}>
+                <span aria-live="polite" style={{ fontSize: 14, fontWeight: 600, minWidth: 150, textAlign: 'center' }}>{formatMonthDisplay(currentMonth)}</span>
+                <button type="button" aria-label="Tháng sau" onClick={goToNextMonth} disabled={!canGoNext()} style={{ background: 'transparent', border: 'none', cursor: canGoNext() ? 'pointer' : 'not-allowed', display: 'flex', color: 'var(--ink-3)', opacity: canGoNext() ? 1 : 0.4 }}>
                     <CaretRight size={18} weight="bold" />
                 </button>
             </div>
+            {canGoNext() && (
+                <button type="button" className="btn btn-ghost btn-sm" style={{ display: 'flex', margin: '8px auto 0' }}
+                    onClick={() => setCurrentMonth(nowYearMonth())}>
+                    Về tháng này
+                </button>
+            )}
         </>
     )
 
@@ -195,9 +192,12 @@ export default function LeaderboardPage() {
             <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <b style={{ fontFamily: 'var(--font-head)' }}>Cấp độ {level}</b>
-                    <small style={{ color: 'var(--ink-3)' }}>{mePoints} / {level * 200}</small>
+                    <small style={{ color: 'var(--ink-3)' }}>{intoLevel} / {POINTS_PER_LEVEL}</small>
                 </div>
-                <div className="bar"><i style={{ width: `${pct}%` }} /></div>
+                <div className="bar" role="progressbar" aria-label={`Tiến độ cấp ${level}`}
+                    aria-valuemin={0} aria-valuemax={POINTS_PER_LEVEL} aria-valuenow={intoLevel}>
+                    <i style={{ width: `${pct}%` }} />
+                </div>
                 <small style={{ color: 'var(--ink-3)', marginTop: 8, display: 'block' }}>
                     Còn {toNext} điểm để lên <b style={{ color: 'var(--brand-600)' }}>Lv {level + 1}</b>
                 </small>
@@ -209,32 +209,32 @@ export default function LeaderboardPage() {
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
 
             {/* Mobile header — matches mockup M.rank */}
-            <div className="md:hidden">
+            <Viewport only="mobile">
                 <div className="eyebrow">Bảng xếp hạng</div>
                 <div className="sec-title" style={{ fontSize: 22, marginTop: 4 }}>Cầu thủ chuyên cần nhất</div>
-            </div>
+            </Viewport>
 
             {/* Desktop header — matches mockup D.rank .page-h */}
-            <div className="hidden md:block page-h">
-                <h1>Bảng xếp hạng 🏆</h1>
-                <p>Cầu thủ chuyên cần nhất mùa giải.</p>
-            </div>
+            <Viewport only="desktop" className="page-h">
+                <h1>Bảng xếp hạng</h1>
+                <p>Bảng điểm chuyên cần theo tháng của đội.</p>
+            </Viewport>
 
-            {/* Mobile layout — matches mockup M.rank: pills, podium, list, level */}
-            <div className="md:hidden">
+            {/* Mobile layout: month navigation, podium, list, level */}
+            <Viewport only="mobile">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    {pillsAndNavEl}
+                    {monthNavEl}
                     {podiumEl}
                     {restListEl}
                     {levelEl}
                 </div>
-            </div>
+            </Viewport>
 
-            {/* Desktop layout — matches mockup D.rank: pills+full list (left) | podium+level (right) */}
-            <div className="hidden md:block">
+            {/* Desktop layout: month navigation and list on the left, podium and level on the right */}
+            <Viewport only="desktop">
                 <div className="dgrid">
                     <div className="card">
-                        <div className="pad">{pillsAndNavEl}</div>
+                        <div className="pad">{monthNavEl}</div>
                         {fullListRowsEl}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
@@ -242,7 +242,7 @@ export default function LeaderboardPage() {
                         {levelEl}
                     </div>
                 </div>
-            </div>
+            </Viewport>
         </div>
     )
 }

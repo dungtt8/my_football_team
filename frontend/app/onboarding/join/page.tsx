@@ -7,7 +7,7 @@ import { useToast } from '@/hooks/useToast'
 
 const G = {
   glass: '#FFFFFF', glassBorder: '#E7ECF3',
-  accent: '#12B76A', t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+  accent: '#12B76A', t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
@@ -104,7 +104,7 @@ function JoinTeamFormContent() {
 
               <button type="submit" disabled={loading} style={{
                 padding: '16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
-                background: 'linear-gradient(135deg, #12B76A, #039855)',
+                background: 'var(--brand-gradient)',
                 color: '#FFFFFF', fontWeight: 700, fontSize: '15px',
                 boxShadow: '0 4px 24px rgba(18,183,106,0.3)',
                 opacity: loading ? 0.6 : 1, marginTop: '8px',

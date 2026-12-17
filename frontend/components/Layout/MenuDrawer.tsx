@@ -1,14 +1,13 @@
 'use client'
 
-import React, { useEffect } from 'react'
+import React, { useRef } from 'react'
+import { useDialog } from '@/components/Common/Modal'
 import {
   ChartLine,
   CurrencyDollar,
   Megaphone,
   Users,
   Gear,
-  Question,
-  Info,
   SignOut,
   X,
 } from 'phosphor-react'
@@ -42,8 +41,6 @@ const MENU_ITEMS: MenuItem[] = [
 
 const FOOTER_ITEMS: MenuItem[] = [
   { id: 'settings', label: 'Cài đặt', path: '/app/menu', icon: <Gear size={22} weight="bold" /> },
-  { id: 'help', label: 'Trợ giúp', path: '/help', icon: <Question size={22} weight="bold" /> },
-  { id: 'about', label: 'Giới thiệu', path: '/about', icon: <Info size={22} weight="bold" /> },
 ]
 
 export const MenuDrawer: React.FC<MenuDrawerProps> = ({
@@ -53,10 +50,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   onNavigate,
   onLogout,
 }) => {
-  useEffect(() => {
-    document.body.style.overflow = isOpen ? 'hidden' : 'unset'
-    return () => { document.body.style.overflow = 'unset' }
-  }, [isOpen])
+  const panelRef = useRef<HTMLDivElement>(null)
+  useDialog(isOpen, onClose, panelRef)
 
   const handleNavigate = (path: string) => {
     onNavigate?.(path)
@@ -94,6 +89,12 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
       )}
 
       <div
+        ref={panelRef}
+        role="dialog"
+        aria-modal={isOpen}
+        aria-label="Menu"
+        aria-hidden={!isOpen}
+        tabIndex={-1}
         className={`fixed left-0 top-0 bottom-0 w-80 max-w-[85vw] z-50 transform transition-transform duration-300 ease-out flex flex-col ${isOpen ? 'translate-x-0' : '-translate-x-full'}`}
         style={{
           background: 'var(--surface)',

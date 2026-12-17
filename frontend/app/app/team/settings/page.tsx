@@ -10,7 +10,7 @@ const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
     accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)',
     blue: '#2E7CF6', blueDim: 'rgba(46,124,246,0.12)',
-    t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
     red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
 }
 
@@ -28,6 +28,7 @@ interface TeamSettings {
     fund_closing_time?: string // HH:mm
     fund_payment_start_day?: number // day of month (1-31) for payment deadline
     fund_payment_end_day?: number // day of month (1-31) for payment deadline
+    pitch_fee_amount?: number // default pitch rental expense auto-created per match
     team_fund_amount?: number // recurring monthly amount per member — when set (> 0), the
     // system auto-creates a "team_fund" campaign every month for this amount
     bank_account_number?: string
@@ -68,6 +69,7 @@ export default function TeamSettingsPage() {
         fund_payment_start_day: undefined,
         fund_payment_end_day: undefined,
         team_fund_amount: undefined,
+        pitch_fee_amount: undefined,
         bank_account_number: '',
         bank_name: '',
         fund_qr_code_url: '',
@@ -104,6 +106,7 @@ export default function TeamSettingsPage() {
                     fund_payment_start_day: data.finance?.payment_start_day,
                     fund_payment_end_day: data.finance?.payment_end_day,
                     team_fund_amount: data.fund?.team_fund_amount || undefined,
+                    pitch_fee_amount: data.fund?.pitch_fee_amount || undefined,
                     bank_account_number: data.fund?.bank_account_number || '',
                     bank_name: data.fund?.bank_name || '',
                     fund_qr_code_url: data.fund?.qr_code_url || '',
@@ -198,6 +201,7 @@ export default function TeamSettingsPage() {
                 }
                 payload.fund = {
                     team_fund_amount: settings.team_fund_amount || null,
+                    pitch_fee_amount: settings.pitch_fee_amount || null,
                     bank_account_number: settings.bank_account_number || null,
                     bank_name: settings.bank_name || null,
                     qr_code_url: settings.fund_qr_code_url || null,
@@ -478,6 +482,41 @@ export default function TeamSettingsPage() {
                             backdropFilter: 'blur(12px)', boxSizing: 'border-box',
                         }}>
                             <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: G.t3 }}>
+                                Tiền thuê sân mỗi trận (₫)
+                            </label>
+                            <input
+                                type="number"
+                                value={settings.pitch_fee_amount || ''}
+                                onChange={(e) => setSettings({ ...settings, pitch_fee_amount: parseInt(e.target.value) || undefined })}
+                                placeholder="VD: 600000"
+                                disabled={!isOwner}
+                                min="0"
+                                style={{
+                                    width: '100%',
+                                    padding: '12px 14px',
+                                    borderRadius: '12px',
+                                    background: '#F8FAFC',
+                                    border: `1px solid ${G.glassBorder}`,
+                                    color: G.t1,
+                                    fontSize: '14px',
+                                    outline: 'none',
+                                    boxSizing: 'border-box',
+                                    opacity: isOwner ? 1 : 0.6,
+                                }}
+                            />
+                            <p style={{ fontSize: '12px', color: G.t3, margin: '8px 0 0 0' }}>
+                                💡 Mỗi trận đấu mới tạo sẽ tự động có một khoản chi "Tiền thuê sân" với số tiền này, chờ quản lý duyệt. Để trống hoặc = 0 sẽ không tự tạo.
+                            </p>
+                        </div>
+
+                        <div style={{
+                            background: G.glass,
+                            border: `1px solid ${G.glassBorder}`,
+                            borderRadius: '16px',
+                            padding: '20px',
+                            backdropFilter: 'blur(12px)', boxSizing: 'border-box',
+                        }}>
+                            <label style={{ display: 'block', marginBottom: '8px', fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.08em', color: G.t3 }}>
                                 Giờ đóng quỹ
                             </label>
                             <input
@@ -572,7 +611,7 @@ export default function TeamSettingsPage() {
 
                         {/* Fund Section */}
                         <div style={{ paddingTop: '8px', borderTop: `1px solid ${G.glassBorder}`, marginTop: '4px' }}>
-                            <p style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', color: G.t3, margin: '0 0 12px 0' }}>Thông tin tài khoản quỹ</p>
+                            <p style={{ fontSize: '12px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.1em', color: G.t3, margin: '0 0 12px 0' }}>Thông tin tài khoản quỹ</p>
                         </div>
 
                         <div style={{
@@ -722,7 +761,7 @@ export default function TeamSettingsPage() {
                         opacity: isOwner ? 1 : 0.6,
                     }
                     const labelStyle: React.CSSProperties = {
-                        display: 'block', marginBottom: '6px', fontSize: '11px', fontWeight: 600,
+                        display: 'block', marginBottom: '6px', fontSize: '12px', fontWeight: 600,
                         textTransform: 'uppercase', letterSpacing: '0.09em', color: G.t3,
                     }
                     const DAY_OPTIONS = [

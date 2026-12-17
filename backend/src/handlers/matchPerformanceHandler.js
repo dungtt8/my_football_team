@@ -85,4 +85,36 @@ const setMatchResult = async (req, res) => {
     }
 };
 
-module.exports = { listPerformances, submitMyPerformance, reviewPerformance, setMatchResult };
+/** GET /api/attendance/sessions/:id/motm */
+const getMotm = async (req, res) => {
+    try {
+        const result = await matchPerformanceService.getMotm(req.params.id, req.user.id, req.team.id);
+        return res.json(result);
+    } catch (error) {
+        return handleError(error, req, res, { endpoint: 'GET /api/attendance/sessions/:id/motm' });
+    }
+};
+
+/** PUT /api/attendance/sessions/:id/motm — Body: { candidate_id } */
+const voteMotm = async (req, res) => {
+    try {
+        const { candidate_id } = req.body;
+        if (!candidate_id) throw new ValidationError('candidate_id is required');
+        const result = await matchPerformanceService.voteMotm(req.params.id, req.user.id, req.team.id, candidate_id);
+        return res.json(result);
+    } catch (error) {
+        return handleError(error, req, res, { endpoint: 'PUT /api/attendance/sessions/:id/motm' });
+    }
+};
+
+/** POST /api/attendance/sessions/:id/motm/remind (managers) */
+const remindMotm = async (req, res) => {
+    try {
+        const result = await matchPerformanceService.remindMotm(req.params.id, req.team.id);
+        return res.json(result);
+    } catch (error) {
+        return handleError(error, req, res, { endpoint: 'POST /api/attendance/sessions/:id/motm/remind' });
+    }
+};
+
+module.exports = { remindMotm, getMotm, voteMotm, listPerformances, submitMyPerformance, reviewPerformance, setMatchResult };

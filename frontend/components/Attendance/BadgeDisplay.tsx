@@ -93,7 +93,7 @@ export const BadgeDisplay: React.FC<BadgeDisplayProps> = ({
               <p
                 style={{
                   margin: '2px 0 0 0',
-                  fontSize: '10px',
+                  fontSize: '12px',
                   color: COLORS.gray,
                 }}
               >

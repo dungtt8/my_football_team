@@ -13,6 +13,8 @@ interface TransactionFormProps {
     onSubmit: (data: TransactionFormData) => void | Promise<void>
     isLoading?: boolean
     onCancel?: () => void
+    // Preselected expense date (YYYY-MM-DD), defaults to today
+    initialDate?: string
 }
 
 const G = {
@@ -21,8 +23,8 @@ const G = {
     accent: '#12B76A',
     orange: '#F5A623',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
     red: '#F04438',
 }
 
@@ -37,20 +39,21 @@ const CATEGORIES = [
 const labelStyle: React.CSSProperties = {
     display: 'block',
     marginBottom: '6px',
-    fontSize: '11px',
+    fontSize: '12px',
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.09em',
     color: G.t3,
 }
 
-export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLoading = false, onCancel }) => {
-    const todayStr = new Date().toISOString().split('T')[0]
+export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLoading = false, onCancel, initialDate }) => {
+    // Local date (not UTC) so the default day is correct in Vietnam time
+    const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
 
     const [formData, setFormData] = useState({
         description: '',
         amount: '',
-        transaction_date: todayStr,
+        transaction_date: initialDate || todayStr,
         bill_image_url: '',
         category: '',
     })
@@ -86,7 +89,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
                 transaction_date: formData.transaction_date || undefined,
                 bill_image_url: formData.bill_image_url || undefined,
             })
-            setFormData({ description: '', amount: '', transaction_date: todayStr, bill_image_url: '', category: '' })
+            setFormData({ description: '', amount: '', transaction_date: initialDate || todayStr, bill_image_url: '', category: '' })
         } catch (err) {
             console.error('TransactionForm submit error:', err)
         } finally {

@@ -30,7 +30,6 @@ export function setAuthCookie(token: string) {
         }
 
         document.cookie = cookieString
-        console.log('[CookieUtils] Auth cookie set successfully')
     } catch (err) {
         console.error('[CookieUtils] Failed to set auth cookie:', err)
         // Silently fail - localStorage will work as fallback
@@ -41,7 +40,6 @@ export function deleteAuthCookie() {
     try {
         // Set max-age to 0 to delete the cookie
         document.cookie = 'auth_token=; path=/; max-age=0; SameSite=Lax'
-        console.log('[CookieUtils] Auth cookie deleted successfully')
     } catch (err) {
         console.error('[CookieUtils] Failed to delete auth cookie:', err)
     }

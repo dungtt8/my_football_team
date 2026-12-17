@@ -1,4 +1,6 @@
+const { fundAssignmentFor } = require('../utils/fundEligibility');
 const db = require('../config/database');
+const { parseBirthDate, formatBirthDate } = require('../utils/birthDate');
 const bcrypt = require('bcryptjs');
 const { handleError, ValidationError, NotFoundError, ConflictError } = require('../services/errorService');
 const logger = require('../utils/logger');
@@ -157,16 +159,22 @@ const joinTeam = async (req, res) => {
         // Backfill assignments for campaigns created before this member joined —
         // campaign_assignments is otherwise only populated at campaign creation time,
         // so a member who joins later would never see (or be reminded about) them.
-        const activeCampaigns = await db('campaigns').where({ team_id: team.id, status: 'active' }).select('id');
-        if (activeCampaigns.length > 0) {
+        // Monthly team funds follow the join-date rule (see fundEligibility).
+        const joinedAt = existing?.created_at || new Date();
+        const activeCampaigns = await db('campaigns').where({ team_id: team.id, status: 'active' }).select('id', 'campaign_type', 'fund_month');
+        const backfill = activeCampaigns.flatMap(c => {
+            const rule = fundAssignmentFor(joinedAt, c);
+            return rule ? [{
+                campaign_id: c.id,
+                user_id: userId,
+                ...rule,
+                created_at: new Date(),
+                updated_at: new Date(),
+            }] : [];
+        });
+        if (backfill.length > 0) {
             await db('campaign_assignments')
-                .insert(activeCampaigns.map(c => ({
-                    campaign_id: c.id,
-                    user_id: userId,
-                    status: 'pending_confirmation',
-                    created_at: new Date(),
-                    updated_at: new Date(),
-                })))
+                .insert(backfill)
                 .onConflict(['campaign_id', 'user_id'])
                 .ignore();
         }
@@ -261,6 +269,7 @@ const listMembers = async (req, res) => {
                 'tm.role',
                 'tm.status',
                 'tm.created_at',
+                'tm.jersey_number',
                 'u.last_login_at'
             )
             .orderByRaw(`CASE tm.role WHEN 'owner' THEN 0 WHEN 'co_manager' THEN 1 ELSE 2 END`)
@@ -364,6 +373,7 @@ const getSettings = async (req, res) => {
             },
             fund: {
                 team_fund_amount: team.team_fund_amount != null ? Number(team.team_fund_amount) : null,
+                pitch_fee_amount: team.pitch_fee_amount != null ? Number(team.pitch_fee_amount) : null,
                 bank_account_number: team.bank_account_number,
                 bank_name: team.bank_name,
                 qr_code_url: team.fund_qr_code_url,
@@ -652,6 +662,17 @@ const updateSettings = async (req, res) => {
                     updates.team_fund_amount = amount;
                 }
             }
+            if (fund.pitch_fee_amount !== undefined) {
+                if (fund.pitch_fee_amount === null || fund.pitch_fee_amount === '') {
+                    updates.pitch_fee_amount = null;
+                } else {
+                    const fee = Number(fund.pitch_fee_amount);
+                    if (isNaN(fee) || fee < 0) {
+                        throw new ValidationError('Pitch fee must be a non-negative number');
+                    }
+                    updates.pitch_fee_amount = fee;
+                }
+            }
             if (fund.bank_account_number !== undefined) {
                 if (fund.bank_account_number && typeof fund.bank_account_number === 'string') {
                     const accountNumber = fund.bank_account_number.trim();
@@ -715,6 +736,7 @@ const updateSettings = async (req, res) => {
             },
             fund: {
                 team_fund_amount: updatedTeam.team_fund_amount != null ? Number(updatedTeam.team_fund_amount) : null,
+                pitch_fee_amount: updatedTeam.pitch_fee_amount != null ? Number(updatedTeam.pitch_fee_amount) : null,
                 bank_account_number: updatedTeam.bank_account_number,
                 bank_name: updatedTeam.bank_name,
                 qr_code_url: updatedTeam.fund_qr_code_url,
@@ -1000,7 +1022,7 @@ const updateJerseyNumber = async (req, res) => {
 const updateProfile = async (req, res) => {
     try {
         const userId = req.user.user_id;
-        const { full_name, phone } = req.body;
+        const { full_name, phone, birth_date } = req.body;
 
         // Validate inputs
         if (full_name !== undefined && (!full_name || !full_name.trim())) {
@@ -1014,6 +1036,11 @@ const updateProfile = async (req, res) => {
         const updateData = {};
         if (full_name !== undefined) updateData.full_name = full_name.trim();
         if (phone !== undefined) updateData.phone = phone || null;
+        if (birth_date !== undefined) updateData.birth_date = parseBirthDate(birth_date);
+
+        if (Object.keys(updateData).length === 0) {
+            throw new ValidationError('No fields to update');
+        }
 
         // Update user
         const [updated] = await db('users')
@@ -1028,6 +1055,7 @@ const updateProfile = async (req, res) => {
             email: updated.email,
             full_name: updated.full_name,
             phone: updated.phone,
+            birth_date: formatBirthDate(updated.birth_date),
         });
     } catch (error) {
         return handleError(error, req, res, {

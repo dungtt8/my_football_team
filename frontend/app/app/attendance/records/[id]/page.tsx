@@ -8,7 +8,7 @@ import { useToast } from '@/hooks/useToast'
 const G = {
     bg: '#FFFFFF', glass: '#FFFFFF', glassBorder: '#E7ECF3',
     accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)', red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
-    t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 const SESSION_TYPE_LABEL: Record<string, string> = {
@@ -134,7 +134,7 @@ export default function AttendanceDetailPage() {
                 {/* Detail Grid */}
                 <div style={{ display: 'grid', gap: '16px' }}>
                     <div>
-                        <p style={{ margin: '0 0 6px 0', fontSize: '11px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Loại buổi</p>
+                        <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Loại buổi</p>
                         <p style={{ margin: 0, fontSize: '15px', fontWeight: 600, color: G.t1 }}>
                             {SESSION_TYPE_LABEL[record.session_type ?? ''] || 'Buổi tập'}
                         </p>
@@ -142,14 +142,14 @@ export default function AttendanceDetailPage() {
 
                     {record.location && (
                         <div>
-                            <p style={{ margin: '0 0 6px 0', fontSize: '11px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Địa điểm</p>
+                            <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Địa điểm</p>
                             <p style={{ margin: 0, fontSize: '15px', color: G.t1 }}>{record.location}</p>
                         </div>
                     )}
 
                     {record.responded_at && (
                         <div>
-                            <p style={{ margin: '0 0 6px 0', fontSize: '11px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Thời điểm phản hồi</p>
+                            <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Thời điểm phản hồi</p>
                             <p style={{ margin: 0, fontSize: '15px', color: G.t1 }}>
                                 {new Date(record.responded_at).toLocaleString('vi-VN')}
                             </p>
@@ -158,7 +158,7 @@ export default function AttendanceDetailPage() {
 
                     {record.check_in_deadline && (
                         <div>
-                            <p style={{ margin: '0 0 6px 0', fontSize: '11px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Hạn phản hồi</p>
+                            <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Hạn phản hồi</p>
                             <p style={{ margin: 0, fontSize: '15px', color: G.t1 }}>
                                 {new Date(record.check_in_deadline).toLocaleString('vi-VN')}
                             </p>
@@ -167,7 +167,7 @@ export default function AttendanceDetailPage() {
 
                     {record.description && (
                         <div>
-                            <p style={{ margin: '0 0 6px 0', fontSize: '11px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Ghi chú</p>
+                            <p style={{ margin: '0 0 6px 0', fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.06em' }}>Ghi chú</p>
                             <p style={{ margin: 0, fontSize: '15px', color: G.t1 }}>{record.description}</p>
                         </div>
                     )}

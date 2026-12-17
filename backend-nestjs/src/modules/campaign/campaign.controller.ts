@@ -22,7 +22,7 @@ import {
   NotFoundError,
   ValidationError,
 } from '../../common/errors/business-errors';
-import { bi, toNum } from '../../common/utils/helpers';
+import { bi, toNum, fundAssignmentFor } from '../../common/utils/helpers';
 import { imageMulterOptions } from '../../common/upload/multer-options';
 import logger from '../../common/utils/logger';
 
@@ -248,22 +248,25 @@ export class CampaignController {
       where: { campaign_id: bi(id), user_id: bi(memberId) },
     });
     if (!assignment) throw new NotFoundError('Assignment not found');
-    if (assignment.status !== 'pending_confirmation') {
-      throw new ConflictError(
-        `Assignment status is ${assignment.status}, cannot confirm`,
-      );
+    if (campaign.status !== 'active') {
+      throw new ConflictError('Campaign is closed, cannot confirm payment');
     }
 
-    await this.prisma.campaign_assignments.update({
-      where: { id: assignment.id },
+    const { count } = await this.prisma.campaign_assignments.updateMany({
+      where: { id: assignment.id, status: { in: ['pending_confirmation', 'rejected'] } },
       data: {
         status: 'pending_approval',
         confirmed_at: new Date(),
         confirmed_by: bi(memberId),
         bill_image_url: bill_image_url.trim(),
+        rejected_at: null,
+        rejected_reason: null,
         updated_at: new Date(),
       },
     });
+    if (count === 0) {
+      throw new ConflictError('Assignment no longer accepts payment confirmation');
+    }
 
     const updatedAssignment = await this.prisma.campaign_assignments.findUnique({
       where: { id: assignment.id },
@@ -396,23 +399,60 @@ export class CampaignController {
       approvedAmount = amount;
     }
 
-    // Auto-approved income transaction (member đóng tiền vào quỹ)
-    const transaction = await this.prisma.fund_transactions.create({
-      data: {
-        team_id: bi(teamId),
-        campaign_id: bi(id),
-        submitted_by: bi(userId),
-        amount: approvedAmount,
-        description: `Đóng quỹ: ${campaign.name}`,
-        transaction_type: 'income',
-        status: 'approved',
-        approved_by: bi(managerId),
-        approved_at: new Date(),
-        bill_image_url: assignment.bill_image_url || null,
-        transaction_date: new Date(),
-        created_at: new Date(),
-        updated_at: new Date(),
-      },
+    // Guard against a concurrent approve race: only transition the assignment
+    // if it's still pending_approval. If two requests race here, only one
+    // will affect a row and the other bails out instead of double-crediting
+    // the fund with two auto-approved transactions.
+    const { transaction, updatedAssignment } = await this.prisma.$transaction(async (trx) => {
+      const { count } = await trx.campaign_assignments.updateMany({
+        where: { id: assignment.id, status: 'pending_approval' },
+        data: {
+          status: 'approved',
+          approved_by: bi(managerId),
+          approved_at: new Date(),
+          approval_notes: approval_notes || null,
+          approved_amount: approvedAmount,
+          updated_at: new Date(),
+        },
+      });
+
+      if (count === 0) {
+        // Another request already changed the status between our read above
+        // and this update — re-fetch so the error reflects the real cause
+        // instead of the now-stale `assignment.status` we read before racing.
+        const current = await trx.campaign_assignments.findUnique({
+          where: { id: assignment.id },
+        });
+        throw new ConflictError(
+          `Assignment status is ${current?.status}, cannot approve`,
+        );
+      }
+
+      // Auto-approved income transaction (member đóng tiền vào quỹ)
+      const tx = await trx.fund_transactions.create({
+        data: {
+          team_id: bi(teamId),
+          campaign_id: bi(id),
+          submitted_by: bi(userId),
+          amount: approvedAmount,
+          description: `Đóng quỹ: ${campaign.name}`,
+          transaction_type: 'income',
+          status: 'approved',
+          approved_by: bi(managerId),
+          approved_at: new Date(),
+          bill_image_url: assignment.bill_image_url || null,
+          transaction_date: new Date(),
+          created_at: new Date(),
+          updated_at: new Date(),
+        },
+      });
+
+      const updated = await trx.campaign_assignments.update({
+        where: { id: assignment.id },
+        data: { transaction_id: tx.id, updated_at: new Date() },
+      });
+
+      return { transaction: tx, updatedAssignment: updated };
     });
 
     logger.info('Auto-created fund transaction', {
@@ -420,23 +460,6 @@ export class CampaignController {
       campaign_id: id,
       user_id: userId,
       amount: approvedAmount,
-    });
-
-    await this.prisma.campaign_assignments.update({
-      where: { id: assignment.id },
-      data: {
-        status: 'approved',
-        approved_by: bi(managerId),
-        approved_at: new Date(),
-        approval_notes: approval_notes || null,
-        approved_amount: approvedAmount,
-        transaction_id: transaction.id,
-        updated_at: new Date(),
-      },
-    });
-
-    const updatedAssignment = await this.prisma.campaign_assignments.findUnique({
-      where: { id: assignment.id },
     });
     logger.info('Campaign assignment approved successfully', {
       assignment_id: assignment.id,
@@ -543,6 +566,46 @@ export class CampaignController {
     return updatedAssignment;
   }
 
+  // Reopen a rejected assignment (e.g. member rejected by mistake)
+  @Patch(':id/assignments/:userId/reopen')
+  @Roles('co_manager', 'owner')
+  async coManagerReopen(
+    @Param('id') id: string,
+    @Param('userId') userId: string,
+    @CurrentTeam() team: any,
+  ) {
+    const campaign = await this.prisma.campaigns.findFirst({
+      where: { id: bi(id), team_id: bi(team.id) },
+    });
+    if (!campaign) throw new NotFoundError('Campaign', id);
+
+    const assignment = await this.prisma.campaign_assignments.findFirst({
+      where: { campaign_id: bi(id), user_id: bi(userId) },
+    });
+    if (!assignment) throw new NotFoundError('Assignment not found');
+    if (assignment.status !== 'rejected') {
+      throw new ConflictError(
+        `Assignment status is ${assignment.status}, cannot reopen`,
+      );
+    }
+
+    const updatedAssignment = await this.prisma.campaign_assignments.update({
+      where: { id: assignment.id },
+      data: {
+        status: 'pending_confirmation',
+        rejected_at: null,
+        rejected_reason: null,
+        updated_at: new Date(),
+      },
+    });
+    logger.info('Campaign assignment reopened successfully', {
+      assignment_id: assignment.id,
+      campaign_id: id,
+      user_id: userId,
+    });
+    return updatedAssignment;
+  }
+
   @Post(':id/close')
   @Roles('co_manager', 'owner')
   @HttpCode(200)
@@ -620,7 +683,9 @@ export class CampaignController {
       campaign_name: campaign.name,
       total_members: assignments.length,
       amount_per_member: campaign.amount_per_member,
-      expected_total: assignments.length * amountPerMember,
+      // Exempt/rejected members don't owe money, so exclude them from the expected total.
+      expected_total:
+        (assignments.length - statusCounts.exempt - statusCounts.rejected) * amountPerMember,
       approved_total: totalApprovedAmount,
       status_breakdown: statusCounts,
       approval_rate:
@@ -638,5 +703,134 @@ export class CampaignController {
       approved_total: totalApprovedAmount,
     });
     return report;
+  }
+
+  @Post(':id/remind')
+  @Roles('co_manager', 'owner')
+  @HttpCode(200)
+  async remindCampaign(@Param('id') id: string, @CurrentTeam() team: any) {
+    const campaign = await this.prisma.campaigns.findFirst({
+      where: { id: bi(id), team_id: bi(team.id) },
+    });
+    if (!campaign) throw new NotFoundError('Campaign', id);
+
+    const pending = await this.prisma.raw<any[]>(
+      `SELECT u.zalo_user_id
+       FROM campaign_assignments ca
+       JOIN users u ON u.id = ca.user_id
+       WHERE ca.campaign_id = $1 AND ca.status = 'pending_confirmation'
+         AND u.zalo_user_id IS NOT NULL`,
+      bi(id),
+    );
+    if (pending.length === 0) return { successful: 0, failed: 0, total: 0 };
+
+    const zaloUserIds = pending.map((p) => p.zalo_user_id);
+    const results = await this.notification.sendBatchNotifications(
+      zaloUserIds,
+      'CAMPAIGN_PAYMENT_REMINDER',
+      {
+        campaign_name: campaign.name,
+        amount_per_member: campaign.amount_per_member,
+        deadline: campaign.deadline
+          ? new Date(campaign.deadline).toLocaleDateString('vi-VN')
+          : 'Không có hạn',
+      },
+    );
+
+    logger.info('Campaign payment reminder sent', {
+      campaign_id: id,
+      team_id: team.id,
+      successful: results.successful.length,
+      failed: results.failed.length,
+    });
+    return {
+      successful: results.successful.length,
+      failed: results.failed.length,
+      total: zaloUserIds.length,
+    };
+  }
+
+  /** Active members who have no assignment in this campaign yet. */
+  @Get(':id/missing-members')
+  @Roles('co_manager', 'owner')
+  async getMissingMembers(@Param('id') id: string, @CurrentTeam() team: any) {
+    const campaign = await this.prisma.campaigns.findFirst({
+      where: { id: bi(id), team_id: bi(team.id) },
+    });
+    if (!campaign) throw new NotFoundError('Campaign', id);
+
+    const members = await this.prisma.raw<any[]>(
+      `SELECT tm.user_id, u.full_name
+       FROM team_members tm
+       JOIN users u ON u.id = tm.user_id
+       LEFT JOIN campaign_assignments ca
+         ON ca.user_id = tm.user_id AND ca.campaign_id = $1
+       WHERE tm.team_id = $2 AND tm.status = 'active' AND ca.id IS NULL`,
+      bi(id),
+      bi(team.id),
+    );
+    return { members };
+  }
+
+  /** Add assignments for selected active members who don't have one yet. */
+  @Post(':id/sync-assignments')
+  @Roles('co_manager', 'owner')
+  @HttpCode(200)
+  async syncAssignments(
+    @Param('id') id: string,
+    @Body() body: any,
+    @CurrentTeam() team: any,
+  ) {
+    const userIds = body?.user_ids;
+    if (!Array.isArray(userIds) || userIds.length === 0) {
+      throw new ValidationError('user_ids is required and must be a non-empty array');
+    }
+
+    const campaign = await this.prisma.campaigns.findFirst({
+      where: { id: bi(id), team_id: bi(team.id) },
+    });
+    if (!campaign) throw new NotFoundError('Campaign', id);
+
+    // Only active members of this team; ignore anything else the client sends.
+    const members = await this.prisma.team_members.findMany({
+      where: {
+        team_id: bi(team.id),
+        status: 'active',
+        user_id: { in: userIds.map((u: any) => bi(u)) },
+      },
+      select: { user_id: true, created_at: true },
+    });
+
+    // Monthly team funds follow the join-date rule (see fundAssignmentFor)
+    const now = new Date();
+    const rows = members.flatMap((m: any) => {
+      const rule = fundAssignmentFor(m.created_at, campaign);
+      return rule
+        ? [{
+            campaign_id: bi(id),
+            user_id: m.user_id,
+            ...rule,
+            created_at: now,
+            updated_at: now,
+          }]
+        : [];
+    });
+
+    let added = 0;
+    if (rows.length > 0) {
+      const result = await this.prisma.campaign_assignments.createMany({
+        data: rows,
+        skipDuplicates: true,
+      });
+      added = result.count;
+    }
+
+    logger.info('Campaign assignments synced', {
+      campaign_id: id,
+      team_id: team.id,
+      requested: userIds.length,
+      added,
+    });
+    return { added };
   }
 }

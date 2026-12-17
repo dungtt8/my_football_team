@@ -149,7 +149,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                             className="hidden md:flex items-center justify-center gap-2 rounded-xl transition-all active:scale-95"
                             style={{
                                 padding: '10px 16px',
-                                background: 'linear-gradient(135deg, var(--brand), var(--brand-600))',
+                                background: 'var(--brand-gradient)',
                                 color: '#fff',
                                 fontWeight: 700,
                                 fontSize: '13px',
@@ -184,7 +184,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         >
                             <div style={{
                                 width: '28px', height: '28px', borderRadius: '9px', flexShrink: 0,
-                                background: 'linear-gradient(135deg, var(--brand), var(--brand-600))',
+                                background: 'var(--brand-gradient)',
                                 display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 fontSize: '12px', fontWeight: 800, color: '#fff',
                             }}>

@@ -5,6 +5,8 @@ import { useRouter, useParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useCampaign, Campaign, CampaignReport } from '@/hooks/useCampaign'
 import { useApi } from '@/hooks/useApi'
+import { CampaignRejectButton } from '@/components/Campaign/CampaignRejectButton'
+import { getDuePayment, getRejectionReason } from '@/lib/campaignPayments'
 import { useToast } from '@/hooks/useToast'
 import { ArrowLeft, ArrowClockwise } from 'phosphor-react'
 
@@ -23,6 +25,7 @@ export default function CampaignDetailPage() {
         coManagerApprove,
         coManagerReject,
         coManagerExempt,
+        coManagerReopen,
         closeCampaign,
         remindCampaign,
         getMissingMembers,
@@ -80,7 +83,7 @@ export default function CampaignDetailPage() {
         } catch { /* non-fatal — QR code is optional */ }
     }
 
-    const myAssignment = campaign?.assignments?.find((a) => a.user_id === user?.id)
+    const myAssignment = campaign?.assignments?.find(a => user && String(a.user_id) === String(user.id))
 
     // fund_month (YYYY-MM) is only set for auto-created team_fund campaigns;
     // fall back to the campaign's created_at month for any other campaign type.
@@ -173,14 +176,14 @@ export default function CampaignDetailPage() {
     const assignmentLabel = (s: string) => ({
         pending_confirmation: 'Chờ xác nhận',
         pending_approval: 'Chờ duyệt',
-        rejected: 'Từ chối',
+        rejected: 'Bị từ chối',
         approved: 'Đã duyệt',
         exempt: 'Miễn',
     }[s] || s)
 
     const assignmentBadgeClass = (s: string) => ({
         approved: 'badge ok',
-        rejected: 'badge',
+        rejected: 'badge bad',
         exempt: 'badge closed',
         pending_confirmation: 'badge pend',
         pending_approval: 'badge pend',
@@ -210,13 +213,14 @@ export default function CampaignDetailPage() {
     }, [billPreview])
 
     const handleConfirmWithBill = async () => {
+        if (!user || !campaign || !getDuePayment(campaign, user.id)) return
         if (!billFile) { toast('Vui lòng chọn ảnh hoá đơn/chuyển khoản', 'error'); return }
         setIsActing(true)
         setIsUploading(true)
         try {
             const url = await uploadBillImage(billFile)
             setIsUploading(false)
-            await memberConfirm(id, user!.id, url)
+            await memberConfirm(id, user.id, url)
             toast('Đã xác nhận đóng quỹ', 'success')
             setBillFile(null)
             setBillPreview(null)
@@ -248,6 +252,8 @@ export default function CampaignDetailPage() {
 
     if (!campaign) return null
 
+    const duePayment = getDuePayment(campaign, user?.id)
+    const isRetry = duePayment?.status === 'rejected'
     const expected = report?.expected_total ?? (campaign.amount_per_member * (campaign.assignments?.length ?? 0))
     const collected = report?.approved_total ?? 0
     const percent = expected > 0 ? Math.round((collected / expected) * 100) : 0
@@ -301,7 +307,7 @@ export default function CampaignDetailPage() {
                 <div className="tiles">
                     {[
                         { label: 'Đã duyệt', value: breakdown.approved, bg: 'var(--brand-050)', color: 'var(--brand-700)' },
-                        { label: 'Chờ duyệt', value: breakdown.pending_approval, bg: 'var(--accent-050)', color: 'var(--accent)' },
+                        { label: 'Chờ duyệt', value: breakdown.pending_approval, bg: 'var(--accent-050)', color: 'var(--accent-ink)' },
                         { label: 'Chờ xác nhận', value: breakdown.pending_confirmation, bg: 'var(--surface-2)', color: 'var(--ink-3)' },
                         { label: 'Từ chối', value: breakdown.rejected, bg: 'var(--danger-050)', color: 'var(--danger)' },
                         { label: 'Miễn', value: breakdown.exempt, bg: 'var(--blue-050)', color: 'var(--blue)' },
@@ -320,12 +326,20 @@ export default function CampaignDetailPage() {
                 to team_fund campaigns and must confirm their own payment just
                 like anyone else. This is independent of the manager-only admin
                 panel below (a manager sees both). */}
-            {myAssignment?.status === 'pending_confirmation' && (
+            {duePayment && (
                 <div className="checkin">
-                    <span className="chip warn">CẦN ĐÓNG</span>
+                    <span className={isRetry ? 'chip' : 'chip warn'} style={isRetry ? { background: 'var(--danger)', color: '#fff' } : undefined}>
+                        {isRetry ? 'BỊ TỪ CHỐI' : 'CẦN ĐÓNG'}
+                    </span>
                     <p className="match-title" style={{ fontSize: 15 }}>
-                        Yêu cầu đóng quỹ tháng {campaignMonthLabel(campaign)}
+                        {isRetry ? 'Đóng lại khoản thu' : `Yêu cầu đóng quỹ tháng ${campaignMonthLabel(campaign)}`}
                     </p>
+                    {isRetry && (
+                        <>
+                            <p className="meta" style={{ overflowWrap: 'anywhere' }}>Lý do: {getRejectionReason(duePayment.rejected_reason)}</p>
+                            <p className="meta">Nếu đã chuyển khoản, hãy gửi lại ảnh minh chứng của giao dịch đó.</p>
+                        </>
+                    )}
                     {qrCodeUrl && (
                         <div style={{ textAlign: 'center', margin: '12px 0' }}>
                             <img
@@ -341,7 +355,7 @@ export default function CampaignDetailPage() {
                     <p className="meta" style={{ marginBottom: 14 }}>{fmtMoney(campaign.amount_per_member)} cần đóng góp</p>
 
                     <label style={{ display: 'block', fontSize: 12, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 8 }}>
-                        Ảnh hoá đơn / minh chứng chuyển khoản
+                        Ảnh minh chứng chuyển khoản
                     </label>
                     <label
                         htmlFor="bill-image-input"
@@ -368,20 +382,27 @@ export default function CampaignDetailPage() {
                     <div style={{ display: 'flex', gap: 10 }}>
                         <button disabled={isActing || !billFile} onClick={handleConfirmWithBill}
                             className="btn btn-primary" style={{ flex: 1, padding: '12px 0', opacity: (isActing || !billFile) ? 0.6 : 1 }}>
-                            {isUploading ? 'Đang tải ảnh lên...' : isActing ? 'Đang xác nhận...' : 'Xác nhận đã đóng quỹ'}
+                            {isUploading ? 'Đang tải ảnh lên...' : isActing ? 'Đang xác nhận...' : isRetry ? 'Gửi lại minh chứng' : 'Xác nhận đã đóng quỹ'}
                         </button>
-                        <button disabled={isActing} onClick={() => act(() => memberReject(id, user!.id), 'Đã từ chối')}
-                            className="btn btn-ghost" style={{ padding: '12px 18px', color: 'var(--danger)' }}>
-                            Từ chối
-                        </button>
+                        {!isRetry && (
+                            <button disabled={isActing} onClick={() => act(() => memberReject(id, duePayment.user_id), 'Đã từ chối')}
+                                className="btn btn-ghost" style={{ padding: '12px 18px', color: 'var(--danger)' }}>
+                                Từ chối
+                            </button>
+                        )}
                     </div>
                 </div>
             )}
 
-            {myAssignment && myAssignment.status !== 'pending_confirmation' && (
-                <div className="card pad" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                    <span style={{ fontSize: 14, fontWeight: 600 }}>Trạng thái của bạn</span>
-                    <span className={assignmentBadgeClass(myAssignment.status)}>{assignmentLabel(myAssignment.status)}</span>
+            {myAssignment && !duePayment && (
+                <div className="card pad">
+                    <div className="prog-head">
+                        <span style={{ fontSize: 14, fontWeight: 600 }}>Trạng thái của bạn</span>
+                        <span className={assignmentBadgeClass(myAssignment.status)}>{assignmentLabel(myAssignment.status)}</span>
+                    </div>
+                    {myAssignment.status === 'rejected' && (
+                        <p className="meta" style={{ overflowWrap: 'anywhere' }}>Lý do: {getRejectionReason(myAssignment.rejected_reason)}</p>
+                    )}
                 </div>
             )}
 
@@ -436,7 +457,7 @@ export default function CampaignDetailPage() {
                                             onChange={(e) => setApproveAmounts(prev => ({ ...prev, [a.user_id]: e.target.value }))}
                                             title="Số tiền duyệt cho thành viên này"
                                             style={{
-                                                width: 92, padding: '7px 8px', fontSize: 12.5, fontWeight: 600,
+                                                width: 92, padding: '7px 8px', fontSize: 13, fontWeight: 600,
                                                 border: '1.5px solid var(--line)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)',
                                             }}
                                         />
@@ -444,8 +465,14 @@ export default function CampaignDetailPage() {
                                             className="btn btn-primary btn-sm">Duyệt</button>
                                         <button disabled={isActing} onClick={() => act(() => coManagerExempt(id, a.user_id), 'Đã miễn')}
                                             className="btn btn-ghost btn-sm">Miễn</button>
-                                        <button disabled={isActing} onClick={() => act(() => coManagerReject(id, a.user_id), 'Đã từ chối')}
-                                            className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}>Từ chối</button>
+                                        <CampaignRejectButton disabled={isActing}
+                                            onReject={reason => act(() => coManagerReject(id, a.user_id, reason), 'Đã từ chối')} />
+                                    </div>
+                                )}
+                                {a.status === 'rejected' && (
+                                    <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                                        <button disabled={isActing} onClick={() => act(() => coManagerReopen(id, a.user_id), 'Đã mở lại')}
+                                            className="btn btn-ghost btn-sm">Mở lại</button>
                                     </div>
                                 )}
                                 {a.status === 'pending_confirmation' && (

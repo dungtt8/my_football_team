@@ -11,8 +11,8 @@ const G = {
     red: '#F04438',
     redDim: 'rgba(240,68,56,0.12)',
     t1: '#0B1220',
-    t2: 'rgba(11,18,32,0.55)',
-    t3: 'rgba(11,18,32,0.30)',
+    t2: 'var(--ink-3)',
+    t3: 'var(--ink-4)',
 }
 
 const fmtMoney = (n: number) => (n || 0).toLocaleString('vi-VN') + 'đ'
@@ -27,7 +27,7 @@ interface MonthlyFundChartProps {
 }
 
 export default function MonthlyFundChart({ data }: MonthlyFundChartProps) {
-    const maxValue = Math.max(1, ...data.map(d => Math.max(d.income, d.expense)))
+    const maxValue = Math.max(1, ...data.map(d => Math.max(d.income || 0, d.expense || 0)))
     const barMaxHeight = 120
 
     return (
@@ -36,7 +36,7 @@ export default function MonthlyFundChart({ data }: MonthlyFundChartProps) {
                 <p style={{ fontSize: '13px', fontWeight: 600, color: G.t2, textTransform: 'uppercase', letterSpacing: '0.08em', margin: 0 }}>
                     Thu chi theo tháng
                 </p>
-                <div style={{ display: 'flex', gap: '12px', fontSize: '11px', color: G.t3 }}>
+                <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: G.t3 }}>
                     <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: G.accent, marginRight: 4 }} />Thu</span>
                     <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: G.red, marginRight: 4 }} />Chi</span>
                 </div>
@@ -47,15 +47,15 @@ export default function MonthlyFundChart({ data }: MonthlyFundChartProps) {
             ) : (
                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: barMaxHeight + 30 }}>
                     {data.map(d => {
-                        const incomeH = Math.max(2, Math.round((d.income / maxValue) * barMaxHeight))
-                        const expenseH = Math.max(2, Math.round((d.expense / maxValue) * barMaxHeight))
+                        const incomeH = Math.max(2, Math.round(((d.income || 0) / maxValue) * barMaxHeight))
+                        const expenseH = Math.max(2, Math.round(((d.expense || 0) / maxValue) * barMaxHeight))
                         return (
                             <div key={d.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
                                 <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: barMaxHeight }} title={`Thu ${fmtMoney(d.income)} · Chi ${fmtMoney(d.expense)}`}>
                                     <div style={{ width: '9px', height: `${incomeH}px`, borderRadius: '3px 3px 0 0', background: G.accent }} />
                                     <div style={{ width: '9px', height: `${expenseH}px`, borderRadius: '3px 3px 0 0', background: G.red }} />
                                 </div>
-                                <span style={{ fontSize: '11px', color: G.t3, fontWeight: 600 }}>{monthLabel(d.month)}</span>
+                                <span style={{ fontSize: '12px', color: G.t3, fontWeight: 600 }}>{monthLabel(d.month)}</span>
                             </div>
                         )
                     })}

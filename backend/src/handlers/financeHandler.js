@@ -105,6 +105,10 @@ const listTransactions = async (req, res) => {
       query = query.where('status', status);
     }
 
+    // Optional date range on transaction_date: from (inclusive), to (exclusive)
+    if (req.query.from) query = query.where('transaction_date', '>=', new Date(req.query.from));
+    if (req.query.to) query = query.where('transaction_date', '<', new Date(req.query.to));
+
     const total = await query.clone().count('* as count').first();
     const transactions = await query
       .orderBy('created_at', 'desc')
@@ -372,9 +376,22 @@ const getBalance = async (req, res) => {
       .where('transaction_date', '>=', monthStart)
       .where('transaction_date', '<', monthEnd)
       .select(
-        db.raw(`SUM(CASE WHEN transaction_type = 'income' THEN amount ELSE 0 END) as total_income`),
         db.raw(`SUM(CASE WHEN transaction_type = 'expense' THEN amount ELSE 0 END) as total_expense`)
       )
+      .first();
+
+    // Income of the month uses the SAME basis as the member income report
+    // (/finance/member-income): a payment counts in the month of its campaign's
+    // fund_month, falling back to transaction_date for non-campaign income.
+    const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const monthIncome = await db('fund_transactions as ft')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
+      .where('ft.team_id', teamId)
+      .where('ft.status', 'approved')
+      .where('ft.transaction_type', 'income')
+      .whereRaw(`(ft.campaign_id IS NULL OR EXISTS (SELECT 1 FROM campaign_assignments ca WHERE ca.transaction_id = ft.id))`)
+      .whereRaw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) = ?`, [monthKey])
+      .sum({ total: 'ft.amount' })
       .first();
 
     const allTimeIncome = parseFloat(allTime.total_income) || 0;
@@ -384,7 +401,7 @@ const getBalance = async (req, res) => {
     return res.json({
       team_id: teamId,
       total_balance: balance,
-      total_income: parseFloat(thisMonth.total_income) || 0,
+      total_income: parseFloat(monthIncome.total) || 0,
       total_expense: parseFloat(thisMonth.total_expense) || 0,
       currency: 'VND'
     });
@@ -445,6 +462,198 @@ const getMonthlySummary = async (req, res) => {
 };
 
 /**
+ * Member income report: one row per active member, one column per month
+ * (from the first approved income up to the current month).
+ * GET /finance/member-income
+ */
+const getMemberIncome = async (req, res) => {
+  try {
+    const teamId = req.team.id;
+
+    const members = await db('users as u')
+      .join('team_members as tm', 'tm.user_id', 'u.id')
+      .where('tm.team_id', teamId)
+      .where('tm.status', 'active')
+      .select('u.id', 'u.full_name')
+      .orderBy('u.full_name', 'asc');
+
+    const rows = await db('campaign_assignments as ca')
+      .join('fund_transactions as ft', 'ft.id', 'ca.transaction_id')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
+      .where('ft.team_id', teamId)
+      .where('ft.status', 'approved')
+      .where('ft.transaction_type', 'income')
+      .select(
+        'ca.user_id',
+        // Monthly fund campaigns count toward their fund month, not the approval date
+        db.raw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) as month`),
+        db.raw('SUM(ft.amount) as amount')
+      )
+      .groupBy('ca.user_id', 'month');
+
+    // Manual income (no campaign), e.g. adjustments made on this report, belongs to the submitter
+    const manualRows = await db('fund_transactions as ft')
+      .where('ft.team_id', teamId)
+      .where('ft.status', 'approved')
+      .where('ft.transaction_type', 'income')
+      .whereNull('ft.campaign_id')
+      .select(
+        'ft.submitted_by as user_id',
+        db.raw(`TO_CHAR(ft.transaction_date, 'YYYY-MM') as month`),
+        db.raw('SUM(ft.amount) as amount')
+      )
+      .groupBy('ft.submitted_by', 'month');
+    rows.push(...manualRows);
+
+    const now = new Date();
+    const nowKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const firstKey = rows.reduce((min, r) => (r.month < min ? r.month : min), nowKey);
+
+    // Build the continuous month list firstKey..nowKey
+    const months = [];
+    let [y, m] = firstKey.split('-').map(Number);
+    while (`${y}-${String(m).padStart(2, '0')}` <= nowKey) {
+      months.push(`${y}-${String(m).padStart(2, '0')}`);
+      m++;
+      if (m > 12) { m = 1; y++; }
+    }
+
+    const byUser = new Map(members.map(u => [String(u.id), { user_id: u.id, full_name: u.full_name, amounts: {}, total: 0 }]));
+    const totals = {};
+    rows.forEach(r => {
+      const amt = parseFloat(r.amount) || 0;
+      // Totals include members who left, so they match the fund's real income
+      totals[r.month] = (totals[r.month] || 0) + amt;
+      const row = byUser.get(String(r.user_id));
+      if (!row) return; // member no longer active
+      row.amounts[r.month] = (row.amounts[r.month] || 0) + amt;
+      row.total += amt;
+    });
+
+    return res.json({ months, members: Array.from(byUser.values()), totals });
+  } catch (error) {
+    return handleError(error, req, res, {
+      endpoint: '/finance/member-income',
+      method: 'GET'
+    });
+  }
+};
+
+/**
+ * Payment history of one member: every approved income with its proof link.
+ * GET /finance/member-income/:userId
+ */
+const getMemberPayments = async (req, res) => {
+  try {
+    const teamId = req.team.id;
+    const { userId } = req.params;
+
+    const member = await db('users as u')
+      .join('team_members as tm', 'tm.user_id', 'u.id')
+      .where({ 'tm.team_id': teamId, 'u.id': userId })
+      .select('u.id', 'u.full_name')
+      .first();
+    if (!member) throw new NotFoundError('Member', userId);
+
+    // Same rules as the report: campaign payments assigned to the member + manual income they submitted
+    const payments = await db('fund_transactions as ft')
+      .leftJoin('campaign_assignments as ca', 'ca.transaction_id', 'ft.id')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
+      .where('ft.team_id', teamId)
+      .where('ft.status', 'approved')
+      .where('ft.transaction_type', 'income')
+      .where(function () {
+        this.where('ca.user_id', userId).orWhere(function () {
+          this.whereNull('ft.campaign_id').where('ft.submitted_by', userId);
+        });
+      })
+      .select(
+        'ft.id',
+        'ft.amount',
+        'ft.description',
+        'ft.transaction_date',
+        'c.name as campaign_name',
+        db.raw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) as month`),
+        db.raw('COALESCE(ca.bill_image_url, ft.bill_image_url) as bill_image_url')
+      )
+      .orderBy('ft.transaction_date', 'desc');
+
+    return res.json({
+      member: { user_id: member.id, full_name: member.full_name },
+      payments: payments.map(p => ({ ...p, amount: parseFloat(p.amount) || 0 }))
+    });
+  } catch (error) {
+    return handleError(error, req, res, {
+      endpoint: '/finance/member-income/:userId',
+      method: 'GET'
+    });
+  }
+};
+
+/**
+ * Set a member's income for one month (owner only).
+ * Records the difference as an approved income adjustment so the fund balance stays consistent.
+ * PUT /finance/member-income  Body: { user_id, month: 'YYYY-MM', amount }
+ */
+const updateMemberIncome = async (req, res) => {
+  try {
+    const teamId = req.team.id;
+    const { user_id, month, amount } = req.body;
+
+    if (!user_id || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month || '')) {
+      throw new ValidationError('user_id and month (YYYY-MM) are required');
+    }
+    if (typeof amount !== 'number' || amount < 0) {
+      throw new ValidationError('Amount must be a non-negative number');
+    }
+
+    const member = await db('team_members').where({ team_id: teamId, user_id, status: 'active' }).first();
+    if (!member) throw new NotFoundError('Member', user_id);
+
+    // Current total of this member in this month (same rules as the report)
+    const current = await db('fund_transactions as ft')
+      .leftJoin('campaign_assignments as ca', 'ca.transaction_id', 'ft.id')
+      .leftJoin('campaigns as c', 'c.id', 'ft.campaign_id')
+      .where('ft.team_id', teamId)
+      .where('ft.status', 'approved')
+      .where('ft.transaction_type', 'income')
+      .whereRaw(`COALESCE(c.fund_month, TO_CHAR(ft.transaction_date, 'YYYY-MM')) = ?`, [month])
+      .where(function () {
+        this.where('ca.user_id', user_id).orWhere(function () {
+          this.whereNull('ft.campaign_id').where('ft.submitted_by', user_id);
+        });
+      })
+      .sum('ft.amount as total')
+      .first();
+
+    const delta = amount - (parseFloat(current.total) || 0);
+    if (delta !== 0) {
+      const [y, m] = month.split('-').map(Number);
+      await db('fund_transactions').insert({
+        team_id: teamId,
+        submitted_by: user_id,
+        amount: delta,
+        description: `Điều chỉnh thu ${month}`,
+        transaction_type: 'income',
+        status: 'approved',
+        approved_by: req.user.id,
+        approved_at: new Date(),
+        transaction_date: new Date(y, m - 1, 15, 12),
+        created_at: new Date(),
+        updated_at: new Date()
+      });
+    }
+
+    return res.json({ user_id, month, amount });
+  } catch (error) {
+    return handleError(error, req, res, {
+      endpoint: '/finance/member-income',
+      method: 'PUT'
+    });
+  }
+};
+
+/**
  * GET /api/team/finance/closing-period  (auth + tenancy, all members)
  * Get active payment deadline if exists (monthly recurring)
  */
@@ -466,7 +675,61 @@ const getClosingPeriod = async (req, res) => {
   }
 };
 
+/**
+ * List calendar notes in a date range (from inclusive, to exclusive; YYYY-MM-DD)
+ * GET /finance/calendar-notes?from=2026-12-01&to=2027-01-01
+ */
+const listCalendarNotes = async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    const re = /^\d{4}-\d{2}-\d{2}$/;
+    if (!re.test(from || '') || !re.test(to || '')) {
+      throw new ValidationError('from and to (YYYY-MM-DD) are required');
+    }
+    const rows = await db('calendar_notes')
+      .where('team_id', req.team.id)
+      .where('note_date', '>=', from)
+      .where('note_date', '<', to)
+      .select(db.raw("to_char(note_date, 'YYYY-MM-DD') as note_date"), 'content');
+    return res.json({ data: rows });
+  } catch (error) {
+    return handleError(error, req, res, { endpoint: '/finance/calendar-notes', method: 'GET' });
+  }
+};
+
+/**
+ * Set (or clear when content is empty) the note of one day
+ * PUT /finance/calendar-notes  Body: { date: 'YYYY-MM-DD', content }
+ */
+const setCalendarNote = async (req, res) => {
+  try {
+    const teamId = req.team.id;
+    const { date } = req.body;
+    const content = String(req.body.content || '').trim().slice(0, 200);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+      throw new ValidationError('date (YYYY-MM-DD) is required');
+    }
+
+    if (!content) {
+      await db('calendar_notes').where({ team_id: teamId, note_date: date }).del();
+    } else {
+      await db.raw(
+        `INSERT INTO calendar_notes (team_id, note_date, content, created_by)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT (team_id, note_date)
+         DO UPDATE SET content = EXCLUDED.content, updated_at = NOW()`,
+        [teamId, date, content, req.user.id]
+      );
+    }
+    return res.json({ date, content });
+  } catch (error) {
+    return handleError(error, req, res, { endpoint: '/finance/calendar-notes', method: 'PUT' });
+  }
+};
+
 module.exports = {
+  listCalendarNotes,
+  setCalendarNote,
   submitTransaction,
   listTransactions,
   getTransaction,
@@ -475,5 +738,8 @@ module.exports = {
   getPendingApprovals,
   getBalance,
   getMonthlySummary,
+  getMemberIncome,
+  getMemberPayments,
+  updateMemberIncome,
   getClosingPeriod
 };

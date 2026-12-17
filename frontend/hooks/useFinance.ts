@@ -41,7 +41,38 @@ export interface MonthlyFinanceSummary {
     expense: number
 }
 
+export interface MemberIncomeReport {
+    months: string[] // 'YYYY-MM', oldest first
+    members: { user_id: string; full_name: string; amounts: Record<string, number>; total: number }[]
+    totals: Record<string, number>
+}
+
+export interface MemberPayment {
+    id: string
+    amount: number
+    description?: string
+    transaction_date: string
+    month: string
+    campaign_name?: string | null
+    bill_image_url?: string | null
+}
+
+export interface MemberPaymentHistory {
+    member: { user_id: string; full_name: string }
+    payments: MemberPayment[]
+}
+
+export interface CalendarNote {
+    note_date: string // 'YYYY-MM-DD'
+    content: string
+}
+
 export interface UseFinanceReturn {
+    listCalendarNotes: (from: string, to: string) => Promise<CalendarNote[]>
+    setCalendarNote: (date: string, content: string) => Promise<void>
+    getMemberPayments: (userId: string) => Promise<MemberPaymentHistory | null>
+    getMemberIncome: () => Promise<MemberIncomeReport | null>
+    updateMemberIncome: (userId: string, month: string, amount: number) => Promise<void>
     listTransactions: (params?: Record<string, any>) => Promise<Transaction[]>
     getTransactionDetail: (id: string) => Promise<Transaction>
     submitTransaction: (data: any) => Promise<Transaction>
@@ -203,6 +234,61 @@ export const useFinance = (): UseFinanceReturn => {
         [request]
     )
 
+    const getMemberIncome = useCallback(
+        async () => {
+            try {
+                setLocalError(null)
+                return await request<MemberIncomeReport>('/finance/member-income', 'GET')
+            } catch (err) {
+                const error = err instanceof Error ? err : new Error('Failed to fetch member income')
+                setLocalError(error)
+                console.error('Error fetching member income:', error)
+                return null
+            }
+        },
+        [request]
+    )
+
+    const getMemberPayments = useCallback(
+        async (userId: string) => {
+            try {
+                return await request<MemberPaymentHistory>(`/finance/member-income/${userId}`, 'GET')
+            } catch (err) {
+                console.error('Error fetching member payments:', err)
+                return null
+            }
+        },
+        [request]
+    )
+
+    const updateMemberIncome = useCallback(
+        async (userId: string, month: string, amount: number) => {
+            await request('/finance/member-income', 'PUT', { user_id: userId, month, amount })
+        },
+        [request]
+    )
+
+    const listCalendarNotes = useCallback(
+        async (from: string, to: string) => {
+            try {
+                const res = await request<{ data: CalendarNote[] }>(`/finance/calendar-notes?from=${from}&to=${to}`, 'GET')
+                return res?.data || []
+            } catch (err) {
+                console.error('Error fetching calendar notes:', err)
+                return []
+            }
+        },
+        [request]
+    )
+
+    // Empty content clears the note
+    const setCalendarNote = useCallback(
+        async (date: string, content: string) => {
+            await request('/finance/calendar-notes', 'PUT', { date, content })
+        },
+        [request]
+    )
+
     const getClosingPeriod = useCallback(
         async () => {
             try {
@@ -223,6 +309,8 @@ export const useFinance = (): UseFinanceReturn => {
     const getPaymentDeadline = getClosingPeriod
 
     return {
+        listCalendarNotes,
+        setCalendarNote,
         listTransactions,
         getTransactionDetail,
         submitTransaction,
@@ -231,6 +319,9 @@ export const useFinance = (): UseFinanceReturn => {
         getPendingApprovals,
         getFinanceBalance,
         getMonthlySummary,
+        getMemberIncome,
+        updateMemberIncome,
+        getMemberPayments,
         getClosingPeriod,
         getPaymentDeadline,
         loading,

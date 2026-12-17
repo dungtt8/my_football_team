@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 
 const G = {
   glass: '#FFFFFF', glassBorder: '#E7ECF3',
-  accent: '#12B76A', t1: '#0B1220', t2: 'rgba(11,18,32,0.55)', t3: 'rgba(11,18,32,0.30)',
+  accent: '#12B76A', t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
 }
 
 export default function OnboardingPage() {
@@ -20,7 +20,7 @@ export default function OnboardingPage() {
       <div style={{ width: '100%', maxWidth: '400px', position: 'relative', zIndex: 1 }}>
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-          <div style={{ width: '72px', height: '72px', borderRadius: '20px', background: 'linear-gradient(135deg, #12B76A, #039855)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px', margin: '0 auto 20px', boxShadow: '0 0 40px rgba(18,183,106,0.3)' }}>⚽</div>
+          <div style={{ width: '72px', height: '72px', borderRadius: '20px', background: 'var(--brand-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px', margin: '0 auto 20px', boxShadow: '0 0 40px rgba(18,183,106,0.3)' }}>⚽</div>
           <h1 style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1, margin: '0 0 8px' }}>Chào mừng!</h1>
           <p style={{ fontSize: '15px', color: G.t2, margin: 0 }}>Bạn chưa có đội bóng nào.<br />Hãy tạo mới hoặc tham gia đội có sẵn.</p>
         </div>
@@ -29,7 +29,7 @@ export default function OnboardingPage() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
           <button onClick={() => router.push('/onboarding/create')} style={{
             padding: '20px 24px', borderRadius: '18px', border: 'none', cursor: 'pointer',
-            background: 'linear-gradient(135deg, #12B76A, #039855)',
+            background: 'var(--brand-gradient)',
             color: '#FFFFFF', textAlign: 'left', boxShadow: '0 0 30px rgba(18,183,106,0.3)',
           }}>
             <p style={{ margin: '0 0 4px', fontSize: '17px', fontWeight: 700 }}>⚽ Tạo đội mới</p>

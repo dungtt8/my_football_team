@@ -22,15 +22,18 @@ export interface TeamMember {
     status: string
     created_at: string
     last_login_at?: string
+    jersey_number?: number | null
 }
 
 export const useTeam = () => {
     const [loading, setLoading] = useState(false)
 
-    const listMembers = useCallback(async (): Promise<TeamMember[]> => {
+    const listMembers = useCallback(async (includeInactive = false): Promise<TeamMember[]> => {
         setLoading(true)
         try {
-            const res = await teamFetch<{ data: TeamMember[] }>('/team/members')
+            const res = await teamFetch<{ data: TeamMember[] }>(
+                includeInactive ? '/team/members?include_inactive=1' : '/team/members'
+            )
             return res.data || []
         } finally {
             setLoading(false)
