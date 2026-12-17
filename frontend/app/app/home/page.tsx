@@ -9,6 +9,8 @@ import { useCampaign, Campaign, CampaignAssignment } from '@/hooks/useCampaign'
 import { useApi } from '@/hooks/useApi'
 import { useToast } from '@/hooks/useToast'
 import { Viewport } from '@/components/Common/Viewport'
+import { getDuePayment } from '@/lib/campaignPayments'
+import { RejectedCampaignPayment } from '@/components/Campaign/RejectedCampaignPayment'
 
 const greeting = () => {
     const h = new Date().getHours()
@@ -29,7 +31,7 @@ export default function HomePage() {
     const { toast } = useToast()
     const { listSessions, getUserStats, getLeaderboard } = useAttendance()
     const { getActiveCheckIn, respondToCheckIn } = useCheckin()
-    const { listCampaigns, uploadBillImage, memberConfirm, memberReject } = useCampaign()
+    const { listActiveCampaigns, uploadBillImage, memberConfirm, memberReject } = useCampaign()
     const { request } = useApi()
 
     const [stats, setStats] = useState<UserStats | null>(null)
@@ -37,13 +39,12 @@ export default function HomePage() {
     const [activeSession, setActiveSession] = useState<AttendanceSession | null>(null)
     const [upcoming, setUpcoming] = useState<AttendanceSession[]>([])
     const [activeCheckIn, setActiveCheckIn] = useState<ActiveCheckIn | null>(null)
-    const [unpaid, setUnpaid] = useState<number>(0)
     const [weekCount, setWeekCount] = useState<number>(0)
     const [checkingIn, setCheckingIn] = useState(false)
 
-    // Campaigns where I still need to confirm payment — rendered as quick-confirm
-    // cards on the home screen so members don't have to open the campaign page.
+    // Keep the count and the payment cards tied to the same assignments.
     const [duePayments, setDuePayments] = useState<{ campaign: Campaign; assignment: CampaignAssignment }[]>([])
+    const unpaid = duePayments.length
     const [billState, setBillState] = useState<Record<string, { file: File | null; preview: string | null }>>({})
     const [payActingId, setPayActingId] = useState<string | null>(null)
     // Team's payment QR code, shown on each due-payment card so members can
@@ -56,16 +57,11 @@ export default function HomePage() {
     const loadDuePayments = async () => {
         if (!user) return
         try {
-            const camps: Campaign[] = await listCampaigns({ status: 'active' })
-            let count = 0
-            const due: { campaign: Campaign; assignment: CampaignAssignment }[] = []
-            camps.forEach(c => {
-                const mine = c.assignments?.find(a => String(a.user_id) === String(user.id))
-                if (mine && (mine.status === 'pending_confirmation' || mine.status === 'rejected')) count++
-                if (mine && mine.status === 'pending_confirmation') due.push({ campaign: c, assignment: mine })
-            })
-            setUnpaid(count)
-            setDuePayments(due)
+            const campaigns = await listActiveCampaigns()
+            setDuePayments(campaigns.flatMap(campaign => {
+                const assignment = getDuePayment(campaign, user.id)
+                return assignment ? [{ campaign, assignment }] : []
+            }))
         } catch { }
     }
 
@@ -195,7 +191,7 @@ export default function HomePage() {
             <Viewport only="desktop">
                 <div className="page-h">
                     <h1>{greeting()}, <span style={{ color: '#f1800f' }}>{displayName}</span> 👋</h1>
-                    <p>Đây là tổng quan hoạt động của bạn tại {team?.name || 'đội bóng'}.</p>
+                    <p>Tổng quan hoạt động của bạn tại {team?.name || 'đội bóng'}.</p>
                 </div>
                 <div className="dgrid-3" style={{ marginBottom: 20 }}>
                     <div className="card pad">
@@ -219,9 +215,14 @@ export default function HomePage() {
             {/* Desktop: two-column split (matches redesign-mockup.html .dgrid) — checkin + upcoming left, leaderboard right. Stacks to one column on mobile via CSS. */}
             <div className="dgrid">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    {/* Quick-confirm cards — one per campaign where I still need to
-                        confirm payment, so members can settle up without leaving home. */}
+                    {/* Confirm new payments here or open a rejected payment to retry. */}
                     {duePayments.map(({ campaign, assignment }) => {
+                        if (assignment.status === 'rejected') {
+                            return (
+                                <RejectedCampaignPayment key={campaign.id} campaign={campaign} reason={assignment.rejected_reason} />
+                            )
+                        }
+
                         const bill = billState[campaign.id]
                         const acting = payActingId === campaign.id
                         return (

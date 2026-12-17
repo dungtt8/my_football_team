@@ -1,82 +1,51 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
-import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { useAuth } from '@/hooks/useAuth'
-import { useFinance, Transaction, Approval, FinanceBalance, MonthlyFinanceSummary } from '@/hooks/useFinance'
+import { useFinance, FinanceBalance, MonthlyFinanceSummary } from '@/hooks/useFinance'
 import { useToast } from '@/hooks/useToast'
 import { TransactionForm, TransactionFormData } from '@/components/Finance/TransactionForm'
 import { PaymentQRDisplay } from '@/components/Finance/PaymentQRDisplay'
 import { QRCodeSettings } from '@/components/Finance/QRCodeSettings'
 import MonthlyFundChart from '@/components/Finance/MonthlyFundChart'
 import ExpenseCalendar from '@/components/Finance/ExpenseCalendar'
-import { Viewport } from '@/components/Common/Viewport'
 
 const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
-    accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)',
-    red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
-    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
+    t1: '#0B1220', t2: 'var(--ink-3)',
 }
 
 export default function FinancePage() {
-    const router = useRouter()
     const { user, team, role, isLoading: authLoading } = useAuth()
     const { toast } = useToast()
-    const { listCalendarNotes, setCalendarNote, listTransactions, getFinanceBalance, getMonthlySummary, getPendingApprovals, approveTransaction, rejectTransaction, submitTransaction } = useFinance()
+    const { listCalendarNotes, setCalendarNote, listTransactions, getFinanceBalance, getMonthlySummary, submitTransaction } = useFinance()
     const isManager = role === 'manager' || role === 'co_manager' || role === 'owner'
 
-    const [transactions, setTransactions] = useState<Transaction[]>([])
-    const [approvals, setApprovals] = useState<Approval[]>([])
-    const [balance, setBalance] = useState<FinanceBalance | null>(null)
-    const [monthlySummary, setMonthlySummary] = useState<MonthlyFinanceSummary[]>([])
-    const [isLoading, setIsLoading] = useState(false)
+    const [overview, setOverview] = useState<{ teamId: string; balance: FinanceBalance | null; monthlySummary: MonthlyFinanceSummary[] } | null>(null)
     const [showForm, setShowForm] = useState(false)
     const [formDate, setFormDate] = useState<string | undefined>(undefined)
     const [isSubmitting, setIsSubmitting] = useState(false)
-    const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null)
-    const [rejectReason, setRejectReason] = useState('')
-    const [processingId, setProcessingId] = useState<string | null>(null)
     const [calendarKey, setCalendarKey] = useState(0)
+    const userId = user?.id
+    const teamId = team?.id
+    const currentOverview = !authLoading && overview?.teamId === teamId ? overview : null
+    const balance = currentOverview?.balance
 
     useEffect(() => {
-        // Only load data after auth has finished loading and user is authenticated
-        if (authLoading) return
-        if (!user) return
+        if (authLoading || userId == null || teamId == null) return
 
-        // Reset local state so stale data from a previous team isn't shown
-        // while the new team's data is loading.
-        setTransactions([])
-        setApprovals([])
-        setBalance(null)
-        setMonthlySummary([])
-
-        const load = async () => {
-            setIsLoading(true)
-            try {
-                const [bal, txs, monthly] = await Promise.all([getFinanceBalance(), listTransactions({ limit: 10 }), getMonthlySummary(6)])
-                setBalance(bal || null)
-                setTransactions(Array.isArray(txs) ? txs : [])
-                setMonthlySummary(Array.isArray(monthly) ? monthly : [])
-                if (isManager) {
-                    try {
-                        const approvalList = await getPendingApprovals()
-                        setApprovals(Array.isArray(approvalList) ? approvalList : [])
-                    } catch (approvalErr) {
-                        console.error('Failed to load approvals:', approvalErr)
-                        setApprovals([])
-                    }
-                }
-            } catch (err) {
-                console.error('Failed to load finance data:', err)
-                setTransactions([])
-                setApprovals([])
-            } finally {
-                setIsLoading(false)
-            }
-        }
-        load()
-    }, [isManager, authLoading, user, team?.id])
+        let ignore = false
+        Promise.allSettled([getFinanceBalance(), getMonthlySummary(6)]).then(([balanceResult, summaryResult]) => {
+            if (ignore) return
+            setOverview({
+                teamId,
+                balance: balanceResult.status === 'fulfilled' ? balanceResult.value : null,
+                monthlySummary: summaryResult.status === 'fulfilled' ? summaryResult.value : [],
+            })
+        })
+        return () => { ignore = true }
+    }, [authLoading, userId, teamId, getFinanceBalance, getMonthlySummary])
 
     const handleSubmit = async (data: TransactionFormData) => {
         setIsSubmitting(true)
@@ -85,134 +54,19 @@ export default function FinancePage() {
             toast('Đã gửi báo cáo chi tiêu', 'success')
             setShowForm(false)
             setCalendarKey(k => k + 1)
-        } catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
+        } catch (e) { toast(e instanceof Error ? e.message : 'Không thể gửi báo cáo chi tiêu', 'error') }
         finally { setIsSubmitting(false) }
     }
 
-    const handleApprove = async (id: string) => {
-        if (processingId) return // guard against double-submit while another request is in flight
-        setProcessingId(id)
-        try {
-            await approveTransaction(id)
-            toast('Đã duyệt', 'success')
-            const [app, bal] = await Promise.all([getPendingApprovals(), getFinanceBalance()])
-            setApprovals(app); setBalance(bal)
-        } catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
-        finally { setProcessingId(null) }
-    }
-
-    const handleRejectConfirm = async () => {
-        if (!rejectModal || processingId) return
-        if (!rejectReason.trim()) { toast('Nhập lý do từ chối', 'error'); return }
-        setProcessingId(rejectModal.id)
-        try {
-            await rejectTransaction(rejectModal.id, rejectReason.trim())
-            toast('Đã từ chối', 'success')
-            setRejectModal(null); setRejectReason('')
-            setApprovals(await getPendingApprovals())
-        } catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
-        finally { setProcessingId(null) }
-    }
-
     const fmtMoney = (n: number) => (n?.toLocaleString('vi-VN') ?? '0') + 'đ'
-    const fmtDate = (d: string | undefined) => d ? new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''
-
-    // ---- Reusable pieces ----
-
-    const heroEl = (
-        <div className="hero" style={{ background: 'linear-gradient(135deg,#0C2A20,#0F3D2C 55%,#12B76A 140%)' }}>
-            <div className="pitch-lines" />
-            <div className="sub" style={{ position: 'relative', zIndex: 2 }}>Số dư quỹ hiện tại</div>
-            <h2 style={{ fontSize: 32, position: 'relative', zIndex: 2, color: '#ffb923' }}>
-                {balance?.totalBalance != null ? fmtMoney(balance.totalBalance) : '—'}
-            </h2>
-            <div className="hero-stats">
-                <div className="hstat">
-                    <div className="n" style={{ fontSize: 16 }}>{balance?.totalIncome != null ? '+' + fmtMoney(balance.totalIncome) : '—'}</div>
-                    <div className="l">Thu tháng này</div>
-                </div>
-                <div className="hstat">
-                    <div className="n" style={{ fontSize: 16 }}>{balance?.totalExpense != null ? '-' + fmtMoney(balance.totalExpense) : '—'}</div>
-                    <div className="l">Chi tháng này</div>
-                </div>
-            </div>
-        </div>
-    )
-
-    const statCardsEl = (
-        <div className="dgrid-3">
-            <div className="hero" style={{ background: 'linear-gradient(135deg,#0C2A20,#0F3D2C 55%,#12B76A 140%)', padding: 20 }}>
-                <div className="sub" style={{ position: 'relative', zIndex: 2 }}>Số dư quỹ</div>
-                <h2 style={{ fontSize: 28, position: 'relative', zIndex: 2, marginTop: 2, color: '#ffb923' }}>{balance?.totalBalance != null ? fmtMoney(balance.totalBalance) : '—'}</h2>
-            </div>
-            <div className="card pad">
-                <div className="l" style={{ color: 'var(--ink-3)', fontWeight: 600 }}>Thu tháng này</div>
-                <div className="n" style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26, color: 'var(--brand-600)', marginTop: 6 }}>{balance?.totalIncome != null ? '+' + fmtMoney(balance.totalIncome) : '—'}</div>
-            </div>
-            <div className="card pad">
-                <div className="l" style={{ color: 'var(--ink-3)', fontWeight: 600 }}>Chi tháng này</div>
-                <div className="n" style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26, color: 'var(--danger)', marginTop: 6 }}>{balance?.totalExpense != null ? '-' + fmtMoney(balance.totalExpense) : '—'}</div>
-            </div>
-        </div>
-    )
-
-    const approvalQueueEl = isManager && approvals.length > 0 && (
-        <div>
-            <div className="sec-title" style={{ marginBottom: 12 }}>Chờ duyệt ({approvals.length})</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {approvals.map((a: Approval) => (
-                    <div key={a.id} className="card pad">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                            <div>
-                                <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: G.t1 }}>{a.description || 'Báo cáo chi tiêu'}</p>
-                                <p style={{ margin: '3px 0 0', fontSize: 12, color: G.t3 }}>{a.submitted_by_name || 'Thành viên'} · {fmtDate(a.transaction_date || a.created_at)}</p>
-                            </div>
-                            <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: G.accent }}>{fmtMoney(a.amount)}</p>
-                        </div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                            <button disabled={processingId === a.id} onClick={() => handleApprove(a.id)} style={{ flex: 1, padding: 9, borderRadius: 10, background: G.accentDim, color: G.accent, fontWeight: 600, fontSize: 13, cursor: processingId === a.id ? 'not-allowed' : 'pointer', border: `1px solid rgba(18,183,106,0.25)`, opacity: processingId === a.id ? 0.6 : 1 } as React.CSSProperties}>
-                                {processingId === a.id ? 'Đang xử lý...' : 'Duyệt'}
-                            </button>
-                            <button disabled={processingId === a.id} onClick={() => { setRejectModal({ id: a.id }); setRejectReason('') }} style={{ flex: 1, padding: 9, borderRadius: 10, border: `1px solid rgba(240,68,56,0.25)`, background: G.redDim, color: G.red, fontWeight: 600, fontSize: 13, cursor: processingId === a.id ? 'not-allowed' : 'pointer', opacity: processingId === a.id ? 0.6 : 1 }}>Từ chối</button>
-                        </div>
-                    </div>
-                ))}
-            </div>
-        </div>
-    )
-
-    const calendarEl = (
-        <ExpenseCalendar
-            refreshKey={`${team?.id}-${calendarKey}`}
-            loadMonth={(from, to) => listTransactions({ from, to, limit: 100 })}
-            loadNotes={listCalendarNotes}
-            saveNote={isManager ? setCalendarNote : undefined}
-            onCreate={date => { setFormDate(date); setShowForm(true) }}
-        />
-    )
-
-    const reportButtonEl = (
-        <button className="btn btn-ghost btn-block" onClick={() => router.push('/app/finance/report')}>📊 Báo cáo thu theo thành viên</button>
-    )
-
-    const createButtonEl = (
-        <button className="btn btn-ghost btn-block" onClick={() => { setFormDate(undefined); setShowForm(true) }}>+ Báo cáo khoản chi</button>
-    )
 
     return (
         <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
 
-            {/* Mobile header — matches mockup M.finance */}
-            <Viewport only="mobile">
-                <div className="eyebrow">Tài chính đội</div>
-                <div className="sec-title" style={{ fontSize: 22, marginTop: 4 }}>Minh bạch thu chi</div>
-            </Viewport>
-
-            {/* Desktop header — matches mockup D.finance .page-h */}
-            <Viewport only="desktop" className="page-h">
+            <header className="page-h">
                 <h1>Tài chính đội</h1>
-                <p>Thu chi minh bạch — mọi thành viên đều xem được.</p>
-            </Viewport>
+                <p>Thu chi minh bạch, công khai với mọi thành viên.</p>
+            </header>
 
             {/* Payment QR Display - Show when payment deadline is active */}
             <PaymentQRDisplay />
@@ -220,29 +74,48 @@ export default function FinancePage() {
             {/* QR Code Settings - Show for owners */}
             {role === 'owner' && <QRCodeSettings isOwner={role === 'owner'} />}
 
-            {/* Mobile layout — matches mockup M.finance: hero, approvals, expense calendar */}
-            <Viewport only="mobile">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    {heroEl}
-                    <MonthlyFundChart data={monthlySummary} />
-                    {approvalQueueEl}
-                    {calendarEl}
-                    {reportButtonEl}
-                    {createButtonEl}
+            <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div className="hero md:col-span-2" style={{ background: 'linear-gradient(135deg,#0C2A20,#0F3D2C 55%,#12B76A 140%)' }}>
+                    <div className="pitch-lines" />
+                    <div className="relative z-10 grid grid-cols-1 items-center gap-4 md:grid-cols-3">
+                        <div>
+                            <div className="sub">Số dư quỹ hiện tại</div>
+                            <h2 style={{ fontSize: 32, color: '#ffb923' }}>
+                                {balance?.totalBalance != null ? fmtMoney(balance.totalBalance) : '—'}
+                            </h2>
+                        </div>
+                        <div className="hero-stats md:col-span-2" style={{ marginTop: 0 }}>
+                            <div className="hstat">
+                                <div className="n" style={{ fontSize: 16 }}>{balance?.totalIncome != null ? '+' + fmtMoney(balance.totalIncome) : '—'}</div>
+                                <div className="l">Thu tháng này</div>
+                            </div>
+                            <div className="hstat">
+                                <div className="n" style={{ fontSize: 16 }}>{balance?.totalExpense != null ? '-' + fmtMoney(balance.totalExpense) : '—'}</div>
+                                <div className="l">Chi tháng này</div>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-            </Viewport>
-
-            {/* Desktop layout — matches mockup D.finance: 3 stat cards, then full-width transactions */}
-            <Viewport only="desktop">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    {statCardsEl}
-                    <MonthlyFundChart data={monthlySummary} />
-                    {approvalQueueEl}
-                    {calendarEl}
-                    {reportButtonEl}
-                    {createButtonEl}
+                <div className="min-w-0 md:col-span-2">
+                    <MonthlyFundChart data={currentOverview?.monthlySummary ?? []} />
                 </div>
-            </Viewport>
+                {isManager && (
+                    <Link href="/app/admin#expense-approvals" className="btn btn-ghost btn-block md:col-span-2">
+                        Duyệt khoản chi
+                    </Link>
+                )}
+                <div className="min-w-0 md:col-span-2">
+                    <ExpenseCalendar
+                        refreshKey={`${teamId}-${calendarKey}`}
+                        loadMonth={(from, to) => listTransactions({ from, to, limit: 100 })}
+                        loadNotes={listCalendarNotes}
+                        saveNote={isManager ? setCalendarNote : undefined}
+                        onCreate={date => { setFormDate(date); setShowForm(true) }}
+                    />
+                </div>
+                <Link href="/app/finance/report" className="btn btn-ghost btn-block">📊 Báo cáo thu theo thành viên</Link>
+                <button className="btn btn-ghost btn-block" onClick={() => { setFormDate(undefined); setShowForm(true) }}>+ Báo cáo khoản chi</button>
+            </div>
 
             {/* Submit expense modal */}
             {showForm && (
@@ -276,24 +149,6 @@ export default function FinancePage() {
                 }
             `}</style>
 
-            {/* Reject modal */}
-            {rejectModal && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
-                    onClick={() => setRejectModal(null)}>
-                    <div style={{ background: '#F4F7FB', border: `1px solid ${G.glassBorder}`, borderRadius: '20px', padding: '24px', width: '100%', maxWidth: '400px' }}
-                        onClick={e => e.stopPropagation()}>
-                        <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 600, color: G.t1 }}>Lý do từ chối</h3>
-                        <textarea rows={3} value={rejectReason} onChange={e => setRejectReason(e.target.value)}
-                            placeholder="Nhập lý do..." style={{ width: '100%', padding: '12px', borderRadius: '12px', border: `1px solid ${G.glassBorder}`, background: '#F8FAFC', color: G.t1, fontSize: '14px', resize: 'none', boxSizing: 'border-box', outline: 'none' }} />
-                        <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-                            <button disabled={!!processingId} onClick={() => setRejectModal(null)} style={{ flex: 1, padding: '12px', borderRadius: '12px', border: `1px solid ${G.glassBorder}`, background: 'transparent', color: G.t2, fontWeight: 500, cursor: processingId ? 'not-allowed' : 'pointer' }}>Huỷ</button>
-                            <button disabled={!rejectReason.trim() || !!processingId} onClick={handleRejectConfirm} style={{ flex: 1, padding: '12px', borderRadius: '12px', border: 'none', background: G.red, color: '#fff', fontWeight: 600, cursor: (!rejectReason.trim() || processingId) ? 'not-allowed' : 'pointer', opacity: (!rejectReason.trim() || processingId) ? 0.6 : 1 }}>
-                                {processingId ? 'Đang xử lý...' : 'Từ chối'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            )}
         </div>
     )
 }

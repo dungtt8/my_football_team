@@ -28,6 +28,7 @@ export interface AuthContextType {
     role: UserRole | null
     allTeams: Team[] // All teams user belongs to
     isAuthenticated: boolean
+    isInitializing: boolean
     isLoading: boolean
     login: (email: string, password: string) => Promise<void>
     logout: () => void
@@ -57,7 +58,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     const [team, setTeam] = useState<Team | null>(null)
     const [role, setRole] = useState<UserRole | null>(null)
     const [allTeams, setAllTeams] = useState<Team[]>([])
-    const [isLoading, setIsLoading] = useState(true)
+    const [isInitializing, setIsInitializing] = useState(true)
+    const [isUpdatingAuth, setIsUpdatingAuth] = useState(false)
 
     // Initialize auth from localStorage on mount
     useEffect(() => {
@@ -92,7 +94,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 localStorage.removeItem('role')
                 localStorage.removeItem('allTeams')
             } finally {
-                setIsLoading(false)
+                setIsInitializing(false)
             }
         }
 
@@ -100,7 +102,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     }, [])
 
     const login = async (email: string, password: string) => {
-        setIsLoading(true)
+        setIsUpdatingAuth(true)
         try {
             // TODO: Replace with actual API call
             const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/login`, {
@@ -130,7 +132,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             console.error('Login error:', error)
             throw error
         } finally {
-            setIsLoading(false)
+            setIsUpdatingAuth(false)
         }
     }
 
@@ -193,7 +195,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const switchTeam = async (teamId: string) => {
         try {
-            setIsLoading(true)
+            setIsUpdatingAuth(true)
             const token = localStorage.getItem('auth_token')
 
             const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/teams/${teamId}/switch`, {
@@ -239,7 +241,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             // Do not partially update state — previous team context remains active.
             throw error
         } finally {
-            setIsLoading(false)
+            setIsUpdatingAuth(false)
         }
     }
 
@@ -249,7 +251,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         role,
         allTeams,
         isAuthenticated: !!user,
-        isLoading,
+        isInitializing,
+        isLoading: isInitializing || isUpdatingAuth,
         login,
         logout,
         setAuthToken,

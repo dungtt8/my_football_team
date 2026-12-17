@@ -7,6 +7,8 @@ import { useCampaign, Campaign, CampaignReport } from '@/hooks/useCampaign'
 import { useToast } from '@/hooks/useToast'
 import { CampaignForm } from '@/components/Campaign/CampaignForm'
 import { Viewport } from '@/components/Common/Viewport'
+import { getDuePayment } from '@/lib/campaignPayments'
+import { RejectedCampaignPayment } from '@/components/Campaign/RejectedCampaignPayment'
 
 type CampaignFormData = { name: string; amount_per_member: number; deadline?: string; description?: string }
 
@@ -14,21 +16,21 @@ export default function CampaignsPage() {
     const router = useRouter()
     const { user, role, isLoading: authLoading } = useAuth()
     const { toast } = useToast()
-    const { listCampaigns, createCampaign, getReport } = useCampaign()
+    const { listCampaigns, listActiveCampaigns, createCampaign, getReport } = useCampaign()
     const isManager = role === 'manager' || role === 'co_manager' || role === 'owner'
 
     const [campaigns, setCampaigns] = useState<Campaign[]>([])
+    const [activeCampaigns, setActiveCampaigns] = useState<Campaign[]>([])
     const [reports, setReports] = useState<Record<string, CampaignReport>>({})
     const [showForm, setShowForm] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
 
     const loadCampaigns = useCallback(async () => {
         try {
-            const res = await listCampaigns({})
-            const list: Campaign[] = (res as any)?.data || res || []
+            const [list, active] = await Promise.all([listCampaigns(), listActiveCampaigns()])
             setCampaigns(list)
+            setActiveCampaigns(active)
 
-            const active = list.filter(c => c.status === 'active')
             const entries = await Promise.all(
                 active.map(async c => {
                     try { return [c.id, await getReport(c.id)] as const }
@@ -39,7 +41,7 @@ export default function CampaignsPage() {
             entries.forEach(e => { if (e) map[e[0]] = e[1] })
             setReports(map)
         } catch { toast('Không thể tải khoản thu', 'error') }
-    }, [listCampaigns, getReport, toast])
+    }, [listCampaigns, listActiveCampaigns, getReport, toast])
 
     useEffect(() => {
         if (!authLoading) loadCampaigns()
@@ -59,14 +61,7 @@ export default function CampaignsPage() {
     const fmtMoney = (n: number) => (n || 0).toLocaleString('vi-VN') + 'đ'
     const fmtDate = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
-    const myAssignment = (c: Campaign) => c.assignments?.find(a => a.user_id === user?.id)
-    const needsToPay = (c: Campaign) => {
-        const mine = myAssignment(c)
-        return c.status === 'active' && mine && mine.status !== 'approved' && mine.status !== 'exempt'
-    }
-
-    const activeCampaigns = campaigns.filter(c => c.status === 'active')
-    const highlight = activeCampaigns.find(c => needsToPay(c))
+    const highlight = activeCampaigns.find(c => getDuePayment(c, user?.id)?.status === 'pending_confirmation')
 
     // Payment history: user's approved assignments across campaigns.
     const history = campaigns
@@ -84,13 +79,19 @@ export default function CampaignsPage() {
                 <b className="amt-neg" style={{ fontSize: 20 }}>{fmtMoney(highlight.amount_per_member)}</b>
             </div>
             <div className="match-title" style={{ fontSize: 16 }}>{highlight.name}</div>
-            <div className="meta">⏰&nbsp;Hạn đóng: {highlight.deadline ? fmtDate(highlight.deadline) : 'Không giới hạn'}</div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 15 }}>
-                <button className="btn btn-primary" style={{ flex: 1, padding: 13 }} onClick={() => goDetail(highlight.id)}>Chuyển khoản QR</button>
-                <button className="btn btn-ghost" style={{ padding: '13px 16px' }} onClick={() => goDetail(highlight.id)}>Tiền mặt</button>
-            </div>
+            <div className="meta">Hạn đóng: {highlight.deadline ? fmtDate(highlight.deadline) : 'Không giới hạn'}</div>
+            <button className="btn btn-primary btn-block" style={{ marginTop: 15, padding: 13 }} onClick={() => goDetail(highlight.id)}>
+                Chuyển khoản QR
+            </button>
         </div>
     )
+
+    const rejectedPaymentsEl = activeCampaigns.map(campaign => {
+        const assignment = getDuePayment(campaign, user?.id)
+        if (assignment?.status !== 'rejected') return null
+
+        return <RejectedCampaignPayment key={campaign.id} campaign={campaign} reason={assignment.rejected_reason} />
+    })
 
     const runningCampaignsEl = (
         <div>
@@ -105,21 +106,25 @@ export default function CampaignsPage() {
                     const total = r?.total_members ?? c.assignments?.length ?? 0
                     const approved = r?.status_breakdown?.approved ?? c.assignments?.filter(a => a.status === 'approved').length ?? 0
                     const percent = expected > 0 ? Math.round((collected / expected) * 100) : 0
-                    const unpaid = needsToPay(c)
+                    const due = getDuePayment(c, user?.id)
+                    const awaitingApproval = user && c.assignments?.some(a =>
+                        String(a.user_id) === String(user.id) && a.status === 'pending_approval'
+                    )
 
                     return (
                         <div role="button" tabIndex={0} key={c.id} className="card pad" style={{ marginBottom: 12, cursor: 'pointer' }} onClick={() => goDetail(c.id)}>
                             <div className="prog-head">
                                 <b style={{ fontFamily: 'var(--font-head)', fontSize: 15 }}>{c.name}</b>
-                                {unpaid
-                                    ? <span className="badge pend">Bạn chưa đóng</span>
-                                    : <span className="badge ok">{percent}%</span>}
+                                {due?.status === 'rejected' ? <span className="badge bad">Bị từ chối</span>
+                                    : due ? <span className="badge pend">Bạn chưa đóng</span>
+                                        : awaitingApproval ? <span className="badge pend">Chờ duyệt</span>
+                                            : <span className="badge ok">{percent}%</span>}
                             </div>
                             <div className="meta" style={{ margin: '8px 0 2px' }}>{approved} / {total} thành viên đã đóng</div>
                             <div className="bar"><i style={{ width: `${percent}%` }} /></div>
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 10 }}>
                                 <small style={{ color: 'var(--ink-3)' }}>Đã thu <b style={{ color: 'var(--brand-600)' }}>{fmtMoney(collected)}</b></small>
-                                {unpaid
+                                {due?.status === 'pending_confirmation'
                                     ? <button className="btn btn-primary btn-sm" onClick={e => { e.stopPropagation(); goDetail(c.id) }}>Đóng {fmtMoney(c.amount_per_member)}</button>
                                     : <small style={{ color: 'var(--ink-3)' }}>Mục tiêu <b>{fmtMoney(expected)}</b></small>}
                             </div>
@@ -163,7 +168,7 @@ export default function CampaignsPage() {
 
             {/* Desktop header — matches mockup D.collect .page-h */}
             <Viewport only="desktop" className="page-h">
-                <h1>Khoản thu &amp; chiến dịch</h1>
+                <h1>Khoản thu và chiến dịch</h1>
                 <p>Theo dõi các khoản đóng góp của bạn và tiến độ chung.</p>
             </Viewport>
 
@@ -171,6 +176,7 @@ export default function CampaignsPage() {
             <Viewport only="mobile">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                     {highlightEl}
+                    {rejectedPaymentsEl}
                     {runningCampaignsEl}
                     {historyEl}
                     {createButtonEl}
@@ -182,6 +188,7 @@ export default function CampaignsPage() {
                 <div className="dgrid">
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
                         {highlightEl}
+                        {rejectedPaymentsEl}
                         {runningCampaignsEl}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>

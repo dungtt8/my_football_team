@@ -27,7 +27,7 @@ const G = {
 export default function SessionDetailPage() {
     const router = useRouter()
     const params = useParams()
-    const { user, role } = useAuth()
+    const { user, role, isAuthenticated, isLoading: authLoading } = useAuth()
     const { toast } = useToast()
     const id = params.id as string
 
@@ -43,25 +43,39 @@ export default function SessionDetailPage() {
     const [activeTab, setActiveTab] = useState<'all' | 'yes' | 'no' | 'pending'>('all')
     const [showEditForm, setShowEditForm] = useState(false)
     const [isSavingEdit, setIsSavingEdit] = useState(false)
+    const [reloadCount, setReloadCount] = useState(0)
 
-    useEffect(() => { loadData() }, [id])
-
-    const loadData = async () => {
+    const reloadSession = () => {
         setIsLoading(true)
-        try {
-            const result = await getSession(id)
-            setSession(result.session)
-            setCheckins(result.records)
-            setStats(result.stats)
-        } catch {
-            toast('Không thể tải buổi tập', 'error')
-            router.push('/app/attendance')
-        } finally { setIsLoading(false) }
+        setReloadCount(count => count + 1)
     }
+
+    useEffect(() => {
+        if (!id || authLoading || !isAuthenticated) return
+
+        let ignore = false
+        getSession(id)
+            .then(result => {
+                if (ignore) return
+                setSession(result.session)
+                setCheckins(result.records)
+                setStats(result.stats)
+            })
+            .catch(() => {
+                if (ignore) return
+                toast('Không thể tải buổi tập', 'error')
+                router.push('/app/attendance')
+            })
+            .finally(() => {
+                if (!ignore) setIsLoading(false)
+            })
+
+        return () => { ignore = true }
+    }, [id, authLoading, isAuthenticated, getSession, reloadCount, router, toast])
 
     const act = async (key: string, fn: () => Promise<void>, successMsg: string) => {
         setIsActing(key)
-        try { await fn(); toast(successMsg, 'success'); loadData() }
+        try { await fn(); toast(successMsg, 'success'); reloadSession() }
         catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
         finally { setIsActing(null) }
     }
@@ -84,12 +98,12 @@ export default function SessionDetailPage() {
             await updateSession(id, data)
             toast('Đã cập nhật buổi tập', 'success')
             setShowEditForm(false)
-            loadData()
+            reloadSession()
         } catch (e: any) { toast(e?.message || 'Lỗi cập nhật', 'error') }
         finally { setIsSavingEdit(false) }
     }
 
-    const myCheckin = checkins.find(c => c.user_id === user?.id)
+    const myCheckin = user ? checkins.find(c => String(c.user_id) === String(user.id)) : undefined
     const isActive = session?.status === 'active'
     const isDeadlinePassed = session?.check_in_deadline
         ? new Date() > new Date(session.check_in_deadline)
@@ -108,7 +122,7 @@ export default function SessionDetailPage() {
     })
     const fmtTime = (d: string) => new Date(d).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
 
-    if (isLoading) return (
+    if (isLoading || authLoading) return (
         <div className="screen-body page-wrap">
             {[100, 80, 180, 200].map((h, i) => (
                 <div key={i} className="skeleton" style={{ height: h, borderRadius: 16 }} />
@@ -194,20 +208,8 @@ export default function SessionDetailPage() {
                 </div>
             )}
 
-            {isMatch && (
-                <MatchPerformancePanel
-                    sessionId={id}
-                    isManager={isManager}
-                    currentUserId={user?.id}
-                    myCheckinResponse={myCheckin?.response}
-                    homeScore={session.home_score}
-                    awayScore={session.away_score}
-                    onResultUpdated={(updates) => setSession(prev => prev ? { ...prev, ...updates } : prev)}
-                />
-            )}
-
-            {/* Member: my response card */}
-            {!isManager && (
+            {/* Personal response, including for users who can manage the session. */}
+            {user && (
                 <div style={{
                     background: myCheckin?.response === 'yes' ? G.accentDim : myCheckin?.response === 'no' ? G.redDim : G.glass,
                     border: `1px solid ${myCheckin?.response === 'yes' ? 'rgba(18,183,106,0.30)' : myCheckin?.response === 'no' ? 'rgba(240,68,56,0.25)' : G.glassBorder}`,
@@ -298,6 +300,18 @@ export default function SessionDetailPage() {
                 </div>
             )}
 
+            {isMatch && (
+                <MatchPerformancePanel
+                    sessionId={id}
+                    isManager={isManager}
+                    currentUserId={user?.id}
+                    myCheckinResponse={myCheckin?.response}
+                    homeScore={session.home_score}
+                    awayScore={session.away_score}
+                    onResultUpdated={(updates) => setSession(prev => prev ? { ...prev, ...updates } : prev)}
+                />
+            )}
+
             {/* Checkin list — visible to everyone; managers can also confirm on a member's behalf */}
             {checkins.length > 0 && (
                 <div style={{ marginBottom: '28px' }}>
@@ -352,7 +366,7 @@ export default function SessionDetailPage() {
                                     }}>
                                         {c.response === 'yes' ? 'Tham gia' : c.response === 'no' ? 'Không' : 'Chưa trả lời'}
                                     </span>
-                                    {isManager && isActive && c.response !== 'yes' && (
+                                    {isManager && isActive && c.id !== myCheckin?.id && c.response !== 'yes' && (
                                         <button
                                             disabled={!!isActing}
                                             onClick={() => act(`confirm-${c.id}`, () => managerRespondToCheckin(c.id, 'yes').then(() => {}), `Đã xác nhận tham gia cho ${c.full_name || c.email}`)}

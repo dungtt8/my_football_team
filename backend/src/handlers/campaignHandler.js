@@ -266,6 +266,9 @@ const memberConfirm = async (req, res) => {
     if (!campaign) {
       throw new NotFoundError('Campaign', id);
     }
+    if (campaign.status !== 'active') {
+      throw new ConflictError('Campaign is closed, cannot confirm payment');
+    }
 
     // Fetch assignment
     const assignment = await db('campaign_assignments')
@@ -277,25 +280,22 @@ const memberConfirm = async (req, res) => {
       throw new NotFoundError('Assignment not found');
     }
 
-    if (assignment.status !== 'pending_confirmation') {
-      throw new ConflictError(`Assignment status is ${assignment.status}, cannot confirm`);
-    }
-
-    // Update assignment status with bill image proof
-    await db('campaign_assignments')
+    // A rejected payment can be submitted again with a new bill image.
+    const [updatedAssignment] = await db('campaign_assignments')
       .where('id', assignment.id)
+      .whereIn('status', ['pending_confirmation', 'rejected'])
       .update({
         status: 'pending_approval',
         confirmed_at: new Date(),
         confirmed_by: memberId,
         bill_image_url: bill_image_url.trim(),
+        rejected_at: null,
+        rejected_reason: null,
         updated_at: new Date()
-      });
-
-    // Fetch updated assignment
-    const updatedAssignment = await db('campaign_assignments')
-      .where('id', assignment.id)
-      .first();
+      }, '*');
+    if (!updatedAssignment) {
+      throw new ConflictError('Assignment no longer accepts payment confirmation');
+    }
 
     // Fetch member name for the notification
     const member = await db('users').where('id', memberId).first();

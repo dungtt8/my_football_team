@@ -2,6 +2,7 @@
 
 import { useState, useCallback } from 'react'
 import { useApi } from './useApi'
+import { CAMPAIGN_PAYMENTS_CHANGED } from '@/lib/campaignPayments'
 
 // Matches backend `campaigns` table
 export interface Campaign {
@@ -29,6 +30,7 @@ export interface CampaignAssignment {
     // (not "confirmed") after a member confirms, and "exempt" (not "exempted").
     status: 'pending_confirmation' | 'pending_approval' | 'approved' | 'rejected' | 'exempt'
     bill_image_url?: string | null
+    rejected_reason?: string | null
     created_at?: string
     updated_at?: string
     full_name?: string
@@ -61,13 +63,14 @@ export interface CampaignReport {
 
 export interface UseCampaignReturn {
     listCampaigns: (params?: { status?: string; limit?: number; offset?: number }) => Promise<Campaign[]>
+    listActiveCampaigns: () => Promise<Campaign[]>
     getCampaign: (id: string) => Promise<Campaign>
     createCampaign: (data: { name: string; amount_per_member: number; deadline?: string; description?: string }) => Promise<Campaign>
     uploadBillImage: (file: File) => Promise<string>
     memberConfirm: (campaignId: string, userId: string, billImageUrl: string) => Promise<CampaignAssignment>
     memberReject: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     coManagerApprove: (campaignId: string, userId: string, amount?: number) => Promise<CampaignAssignment>
-    coManagerReject: (campaignId: string, userId: string) => Promise<CampaignAssignment>
+    coManagerReject: (campaignId: string, userId: string, reason: string) => Promise<CampaignAssignment>
     coManagerExempt: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     coManagerReopen: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     closeCampaign: (id: string) => Promise<Campaign>
@@ -117,6 +120,16 @@ export const useCampaign = (): UseCampaignReturn => {
         [request]
     )
 
+    const listActiveCampaigns = useCallback(async () => {
+        const campaigns: Campaign[] = []
+        const limit = 100
+        for (let offset = 0; ; offset += limit) {
+            const page = await listCampaigns({ status: 'active', limit, offset })
+            campaigns.push(...page)
+            if (page.length < limit) return campaigns
+        }
+    }, [listCampaigns])
+
     const createCampaign = useCallback(
         async (data: { name: string; amount_per_member: number; deadline?: string; description?: string }) => {
             try {
@@ -165,11 +178,13 @@ export const useCampaign = (): UseCampaignReturn => {
         async (campaignId: string, userId: string, billImageUrl: string) => {
             try {
                 setLocalError(null)
-                return await request<CampaignAssignment>(
+                const assignment = await request<CampaignAssignment>(
                     `/campaigns/${campaignId}/assignments/${userId}/confirm`,
                     'POST',
                     { bill_image_url: billImageUrl }
                 )
+                window.dispatchEvent(new Event(CAMPAIGN_PAYMENTS_CHANGED))
+                return assignment
             } catch (err) {
                 const error = err instanceof Error ? err : new Error('Failed to confirm campaign')
                 setLocalError(error)
@@ -212,10 +227,14 @@ export const useCampaign = (): UseCampaignReturn => {
     )
 
     const coManagerReject = useCallback(
-        async (campaignId: string, userId: string) => {
+        async (campaignId: string, userId: string, reason: string) => {
             try {
                 setLocalError(null)
-                return await request<CampaignAssignment>(`/campaigns/${campaignId}/assignments/${userId}/reject`, 'PATCH')
+                const assignment = await request<CampaignAssignment>(
+                    `/campaigns/${campaignId}/assignments/${userId}/reject`, 'PATCH', { rejection_reason: reason }
+                )
+                window.dispatchEvent(new Event(CAMPAIGN_PAYMENTS_CHANGED))
+                return assignment
             } catch (err) {
                 const error = err instanceof Error ? err : new Error('Failed to reject assignment')
                 setLocalError(error)
@@ -229,7 +248,9 @@ export const useCampaign = (): UseCampaignReturn => {
         async (campaignId: string, userId: string) => {
             try {
                 setLocalError(null)
-                return await request<CampaignAssignment>(`/campaigns/${campaignId}/assignments/${userId}/exempt`, 'PATCH')
+                const assignment = await request<CampaignAssignment>(`/campaigns/${campaignId}/assignments/${userId}/exempt`, 'PATCH')
+                window.dispatchEvent(new Event(CAMPAIGN_PAYMENTS_CHANGED))
+                return assignment
             } catch (err) {
                 const error = err instanceof Error ? err : new Error('Failed to exempt member')
                 setLocalError(error)
@@ -257,7 +278,9 @@ export const useCampaign = (): UseCampaignReturn => {
         async (id: string) => {
             try {
                 setLocalError(null)
-                return await request<Campaign>(`/campaigns/${id}/close`, 'POST')
+                const campaign = await request<Campaign>(`/campaigns/${id}/close`, 'POST')
+                window.dispatchEvent(new Event(CAMPAIGN_PAYMENTS_CHANGED))
+                return campaign
             } catch (err) {
                 const error = err instanceof Error ? err : new Error('Failed to close campaign')
                 setLocalError(error)
@@ -326,6 +349,7 @@ export const useCampaign = (): UseCampaignReturn => {
 
     return {
         listCampaigns,
+        listActiveCampaigns,
         getCampaign,
         createCampaign,
         uploadBillImage,

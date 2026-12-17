@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useRef, useState } from 'react'
 import { AppHeader } from './AppHeader'
 import { BottomTabBar } from './BottomTabBar'
 import { MenuDrawer } from './MenuDrawer'
@@ -61,7 +61,32 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     }, [isDesktop, isSidebarOpen])
 
     const router = useRouter()
-    const { logout, user, role } = useAuth()
+    const { logout, user, role, isAuthenticated, isInitializing } = useAuth()
+    const hadAuthenticatedSession = useRef(false)
+
+    React.useEffect(() => {
+        if (isInitializing) return
+        if (isAuthenticated) {
+            hadAuthenticatedSession.current = true
+            return
+        }
+        // Explicit logout already navigates to /login. Keep the return URL for direct visits.
+        if (!hadAuthenticatedSession.current) {
+            const from = window.location.pathname + window.location.search
+            router.replace(`/login?${new URLSearchParams({ from })}`)
+        }
+    }, [isAuthenticated, isInitializing, router])
+
+    if (isInitializing) {
+        return (
+            <div role="status" className="flex h-screen items-center justify-center text-sm">
+                Đang khôi phục phiên đăng nhập…
+            </div>
+        )
+    }
+
+    if (!isAuthenticated) return null
+
     const menuUser = user
         ? { name: user.full_name || user.email, email: user.email, role: role || undefined }
         : undefined

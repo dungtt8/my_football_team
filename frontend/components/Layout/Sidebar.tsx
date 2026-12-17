@@ -7,6 +7,7 @@ import { House, CheckSquare, Trophy, CreditCard, CurrencyDollar, User, Users, Wr
 import { useAuth } from '@/hooks/useAuth'
 import { useCampaign } from '@/hooks/useCampaign'
 import { useFinance } from '@/hooks/useFinance'
+import { CAMPAIGN_PAYMENTS_CHANGED, getDuePayment } from '@/lib/campaignPayments'
 
 interface NavItem {
     id: string
@@ -37,34 +38,42 @@ const MANAGE_ITEMS: NavItem[] = [
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => {
     const pathname = usePathname()
     const router = useRouter()
-    const { user, role, logout } = useAuth()
+    const { user, role, team, logout, isLoading: authLoading } = useAuth()
     const isManager = role === 'manager' || role === 'co_manager' || role === 'owner'
-    const { listCampaigns } = useCampaign()
+    const { listActiveCampaigns } = useCampaign()
     const { getPendingApprovals } = useFinance()
     const [counts, setCounts] = useState<{ campaigns: number; admin: number }>({ campaigns: 0, admin: 0 })
 
     useEffect(() => {
-        if (!user) return
+        if (!user || authLoading) return
+        let latestLoad = 0
         const load = async () => {
+            const loadId = ++latestLoad
             try {
-                const camps = await listCampaigns({ status: 'active' })
-                let unpaid = 0
-                camps.forEach((c) => {
-                    const mine = c.assignments?.find((a) => String(a.user_id) === String(user.id))
-                    if (mine && (mine.status === 'pending_confirmation' || mine.status === 'rejected')) unpaid++
-                })
-                setCounts((prev) => ({ ...prev, campaigns: unpaid }))
+                const campaigns = await listActiveCampaigns()
+                if (loadId !== latestLoad) return
+                const unpaid = campaigns.filter(c => getDuePayment(c, user.id)).length
+                setCounts(prev => ({ ...prev, campaigns: unpaid }))
             } catch { }
-
-            if (isManager) {
-                try {
-                    const pending = await getPendingApprovals()
-                    setCounts((prev) => ({ ...prev, admin: pending.length }))
-                } catch { }
-            }
         }
         load()
-    }, [user, isManager])
+        window.addEventListener(CAMPAIGN_PAYMENTS_CHANGED, load)
+        return () => {
+            latestLoad++
+            window.removeEventListener(CAMPAIGN_PAYMENTS_CHANGED, load)
+        }
+    }, [user, team?.id, authLoading, pathname, listActiveCampaigns])
+
+    useEffect(() => {
+        if (!user || !isManager || authLoading) return
+        let ignore = false
+        getPendingApprovals().then(pending => {
+            if (!ignore) setCounts(prev => ({ ...prev, admin: pending.length }))
+        }).catch(() => {})
+        return () => {
+            ignore = true
+        }
+    }, [user, isManager, team?.id, authLoading, getPendingApprovals])
 
     const isActive = (item: NavItem) => {
         if (item.path === '/app/attendance') {

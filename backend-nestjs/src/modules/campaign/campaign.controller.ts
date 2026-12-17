@@ -248,22 +248,25 @@ export class CampaignController {
       where: { campaign_id: bi(id), user_id: bi(memberId) },
     });
     if (!assignment) throw new NotFoundError('Assignment not found');
-    if (assignment.status !== 'pending_confirmation') {
-      throw new ConflictError(
-        `Assignment status is ${assignment.status}, cannot confirm`,
-      );
+    if (campaign.status !== 'active') {
+      throw new ConflictError('Campaign is closed, cannot confirm payment');
     }
 
-    await this.prisma.campaign_assignments.update({
-      where: { id: assignment.id },
+    const { count } = await this.prisma.campaign_assignments.updateMany({
+      where: { id: assignment.id, status: { in: ['pending_confirmation', 'rejected'] } },
       data: {
         status: 'pending_approval',
         confirmed_at: new Date(),
         confirmed_by: bi(memberId),
         bill_image_url: bill_image_url.trim(),
+        rejected_at: null,
+        rejected_reason: null,
         updated_at: new Date(),
       },
     });
+    if (count === 0) {
+      throw new ConflictError('Assignment no longer accepts payment confirmation');
+    }
 
     const updatedAssignment = await this.prisma.campaign_assignments.findUnique({
       where: { id: assignment.id },

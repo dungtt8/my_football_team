@@ -1,7 +1,9 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter, useParams } from 'next/navigation'
+import { useAuth } from '@/hooks/useAuth'
 import { useFinance, Transaction } from '@/hooks/useFinance'
 import { Button } from '@/components/Common/Button'
 import { Badge } from '@/components/Common/Badge'
@@ -11,60 +13,32 @@ export default function TransactionDetailPage() {
   const params = useParams()
   const id = params.id as string
 
-  const { getTransactionDetail, approveTransaction, rejectTransaction } =
-    useFinance()
+  const { role, team, isLoading: authLoading } = useAuth()
+  const teamId = team?.id
+  const isManager = role === 'owner' || role === 'co_manager' || role === 'manager'
+  const { getTransactionDetail } = useFinance()
 
-  const [transaction, setTransaction] = useState<Transaction | null>(null)
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [showRejectForm, setShowRejectForm] = useState(false)
-  const [rejectReason, setRejectReason] = useState('')
+  const [result, setResult] = useState<{ id: string; teamId?: string; transaction: Transaction | null; error?: string } | null>(null)
+  const currentResult = result?.id === id && result.teamId === teamId ? result : null
 
   useEffect(() => {
+    if (!id || authLoading) return
+
+    let ignore = false
     const fetchTransaction = async () => {
       try {
-        setIsLoading(true)
         const data = await getTransactionDetail(id)
-        setTransaction(data)
+        if (!ignore) setResult({ id, teamId, transaction: data })
       } catch (err) {
         const message =
           err instanceof Error ? err.message : 'Không thể tải giao dịch'
-        setError(message)
-      } finally {
-        setIsLoading(false)
+        if (!ignore) setResult({ id, teamId, transaction: null, error: message })
       }
     }
 
-    if (id) {
-      fetchTransaction()
-    }
-  }, [id, getTransactionDetail])
-
-  const handleApprove = async () => {
-    if (!transaction) return
-    try {
-      await approveTransaction(transaction.id)
-      const updated = await getTransactionDetail(id)
-      setTransaction(updated)
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Duyệt thất bại'
-      setError(message)
-    }
-  }
-
-  const handleRejectSubmit = async () => {
-    if (!transaction) return
-    try {
-      await rejectTransaction(transaction.id, rejectReason)
-      const updated = await getTransactionDetail(id)
-      setTransaction(updated)
-      setShowRejectForm(false)
-      setRejectReason('')
-    } catch (err) {
-      const message = err instanceof Error ? err.message : 'Từ chối thất bại'
-      setError(message)
-    }
-  }
+    void fetchTransaction()
+    return () => { ignore = true }
+  }, [id, teamId, authLoading, getTransactionDetail])
 
   const formatCurrency = (value: number): string => {
     return new Intl.NumberFormat('vi-VN', {
@@ -108,7 +82,7 @@ export default function TransactionDetailPage() {
     </Button>
   )
 
-  if (isLoading) {
+  if (!currentResult || authLoading) {
     return (
       <div className="screen-body page-wrap">
         {backButton}
@@ -118,6 +92,7 @@ export default function TransactionDetailPage() {
     )
   }
 
+  const { error, transaction } = currentResult
   if (error || !transaction) {
     return (
       <div className="screen-body page-wrap">
@@ -167,39 +142,10 @@ export default function TransactionDetailPage() {
         </div>
       </div>
 
-      {transaction.status === 'pending' && (
-        <div className="card pad" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h2 style={{ fontSize: 18 }}>Duyệt khoản chi</h2>
-          <Button onClick={handleApprove}>Duyệt khoản chi</Button>
-
-          {!showRejectForm ? (
-            <Button variant="secondary" onClick={() => setShowRejectForm(true)}>
-              Từ chối
-            </Button>
-          ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-              <label htmlFor="reject-reason" style={{ fontSize: 13, fontWeight: 600, color: 'var(--ink-3)' }}>
-                Lý do từ chối
-              </label>
-              <textarea
-                id="reject-reason"
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                placeholder="Nhập lý do..."
-                rows={3}
-                style={{ width: '100%', padding: 12, borderRadius: 12, border: '1.5px solid var(--line)', background: 'var(--surface-2)', resize: 'none' }}
-              />
-              <div style={{ display: 'flex', gap: 10 }}>
-                <Button variant="secondary" className="flex-1" onClick={() => setShowRejectForm(false)}>
-                  Huỷ
-                </Button>
-                <Button variant="danger" className="flex-1" disabled={!rejectReason.trim()} onClick={handleRejectSubmit}>
-                  Xác nhận từ chối
-                </Button>
-              </div>
-            </div>
-          )}
-        </div>
+      {transaction.status === 'pending' && isManager && (
+        <Link href="/app/admin#expense-approvals" className="btn btn-ghost btn-block">
+          Đến hàng chờ duyệt khoản chi
+        </Link>
       )}
 
       {transaction.status !== 'pending' && (
