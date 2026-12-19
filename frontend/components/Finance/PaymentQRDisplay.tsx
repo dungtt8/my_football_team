@@ -55,7 +55,7 @@ export const PaymentQRDisplay: React.FC = () => {
 
     return (
         <div className="card pad" style={{ border: '1.5px solid var(--accent)', background: 'linear-gradient(180deg,var(--accent-050),#fff)', textAlign: 'center' }}>
-            <span className="chip warn" style={{ display: 'inline-flex' }}>💳 HẠN CHÓT THANH TOÁN</span>
+            <span className="chip warn" style={{ display: 'inline-flex' }}>HẠN CHÓT THANH TOÁN</span>
 
             <p style={{ margin: '12px 0 0', fontSize: 13, color: 'var(--ink-3)' }}>
                 Vui lòng thanh toán trước hạn chót

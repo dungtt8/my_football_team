@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { formatMoney } from '@/components/Finance/formatMoney'
 import { Badge } from '@/components/Common/Badge'
 import { Button } from '@/components/Common/Button'
 import { Campaign } from '@/hooks/useCampaign'
@@ -67,7 +68,7 @@ export const CampaignCard: React.FC<CampaignCardProps> = ({
 
             <div className="flex items-center justify-between mb-md">
                 <p className="text-caption text-gray">
-                    {campaign.amount_per_member?.toLocaleString('vi-VN')}₫/thành viên
+                    {formatMoney(campaign.amount_per_member)}/thành viên
                 </p>
                 {campaign.deadline && (
                     <p className="text-caption text-gray">Hạn: {formatDate(campaign.deadline)}</p>

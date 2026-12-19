@@ -9,6 +9,7 @@ import { useCampaign, Campaign, CampaignAssignment } from '@/hooks/useCampaign'
 import { useApi } from '@/hooks/useApi'
 import { useToast } from '@/hooks/useToast'
 import { Viewport } from '@/components/Common/Viewport'
+import { Modal } from '@/components/Common/Modal'
 
 const greeting = () => {
     const h = new Date().getHours()
@@ -49,6 +50,8 @@ export default function HomePage() {
     // Team's payment QR code, shown on each due-payment card so members can
     // scan-and-pay without leaving the home screen.
     const [qrCodeUrl, setQrCodeUrl] = useState<string | null>(null)
+    // Campaign pending a reject confirmation
+    const [rejectTarget, setRejectTarget] = useState<{ campaignId: string; userId: string } | null>(null)
 
     const displayName = (user as any)?.full_name || (user as any)?.name || user?.email || 'Thành viên'
     const initials = String(displayName).trim().split(/\s+/).map((w: string) => w[0]).slice(-2).join('').toUpperCase()
@@ -62,45 +65,51 @@ export default function HomePage() {
             camps.forEach(c => {
                 const mine = c.assignments?.find(a => String(a.user_id) === String(user.id))
                 if (mine && (mine.status === 'pending_confirmation' || mine.status === 'rejected')) count++
-                if (mine && mine.status === 'pending_confirmation') due.push({ campaign: c, assignment: mine })
+                if (mine && (mine.status === 'pending_confirmation' || mine.status === 'rejected')) due.push({ campaign: c, assignment: mine })
             })
             setUnpaid(count)
             setDuePayments(due)
-        } catch { }
+        } catch (e: any) {
+            toast(e?.message || 'Không tải được khoản thu', 'error')
+        }
     }
 
     useEffect(() => {
         if (authLoading || !user) return
         const load = async () => {
-            try {
-                const res = await listSessions({ limit: 20 })
-                const sessions: AttendanceSession[] = (res as any)?.data || []
-                const active = sessions.filter(s => s.status === 'active')
-                setActiveSession(active[0] || null)
-                setUpcoming(active.slice(0, 3))
+            const tasks: Promise<void>[] = [
+                (async () => {
+                    const res = await listSessions({ limit: 20 })
+                    const sessions: AttendanceSession[] = (res as any)?.data || []
+                    const active = sessions.filter(s => s.status === 'active')
+                    setActiveSession(active[0] || null)
+                    // Skip the session already shown in the check-in card
+                    setUpcoming(active.slice(1, 4))
 
-                const now = new Date()
-                const weekAhead = new Date(now.getTime() + 7 * 864e5)
-                setWeekCount(sessions.filter(s => {
-                    const d = new Date(s.session_date)
-                    return d >= now && d <= weekAhead
-                }).length)
-            } catch { }
-
-            try {
-                const a = await getActiveCheckIn()
-                if (a?.check_in) setActiveCheckIn(a.check_in)
-            } catch { }
-
-            try { setStats(await getUserStats(user.id)) } catch { }
-            try { setLeaderboard(((await getLeaderboard()) || []).slice(0, 5)) } catch { }
-
-            try {
-                const settings = await request<any>('/team/settings', 'GET')
-                setQrCodeUrl(settings?.fund?.qr_code_url || null)
-            } catch { /* non-fatal — QR code is optional */ }
-
-            await loadDuePayments()
+                    const now = new Date()
+                    const weekAhead = new Date(now.getTime() + 7 * 864e5)
+                    setWeekCount(sessions.filter(s => {
+                        const d = new Date(s.session_date)
+                        return d >= now && d <= weekAhead
+                    }).length)
+                })(),
+                (async () => {
+                    const a = await getActiveCheckIn()
+                    if (a?.check_in) setActiveCheckIn(a.check_in)
+                })(),
+                (async () => { setStats(await getUserStats(user.id)) })(),
+                (async () => { setLeaderboard(((await getLeaderboard()) || []).slice(0, 5)) })(),
+                (async () => {
+                    // QR code is optional — failure here is non-fatal but still reported below
+                    const settings = await request<any>('/team/settings', 'GET')
+                    setQrCodeUrl(settings?.fund?.qr_code_url || null)
+                })(),
+                loadDuePayments(),
+            ]
+            const results = await Promise.allSettled(tasks)
+            if (results.some(r => r.status === 'rejected')) {
+                toast('Một số dữ liệu chưa tải được, hãy thử tải lại trang', 'error')
+            }
         }
         load()
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -165,7 +174,7 @@ export default function HomePage() {
         try {
             await respondToCheckIn(activeCheckIn.id, value)
             setActiveCheckIn({ ...activeCheckIn, response: value })
-            toast(value === 'yes' ? '✅ Điểm danh thành công! +10 điểm 🎉' : '📋 Đã báo vắng buổi này', 'success')
+            toast(value === 'yes' ? '✅ Điểm danh thành công! 🎉' : '📋 Đã báo vắng buổi này', 'success')
         } catch (e: any) { toast(e?.message || 'Lỗi điểm danh', 'error') }
         finally { setCheckingIn(false) }
     }
@@ -180,7 +189,7 @@ export default function HomePage() {
                 <div className="hero-row">
                     <div>
                         <div className="sub">{greeting()} 👋</div>
-                        <h2 style={{ color: '#f1800f' }}>{displayName}</h2>
+                        <h2 style={{ color: 'var(--accent-ink)' }}>{displayName}</h2>
                     </div>
                     <div className="avatar">{initials || '?'}</div>
                 </div>
@@ -194,7 +203,7 @@ export default function HomePage() {
             {/* Desktop: page title + 3 stat cards (hidden on mobile, matches mockup Desktop D.home) */}
             <Viewport only="desktop">
                 <div className="page-h">
-                    <h1>{greeting()}, <span style={{ color: '#f1800f' }}>{displayName}</span> 👋</h1>
+                    <h1>{greeting()}, <span style={{ color: 'var(--accent-ink)' }}>{displayName}</span> 👋</h1>
                     <p>Đây là tổng quan hoạt động của bạn tại {team?.name || 'đội bóng'}.</p>
                 </div>
                 <div className="dgrid-3" style={{ marginBottom: 20 }}>
@@ -227,7 +236,7 @@ export default function HomePage() {
                         return (
                             <div key={campaign.id} className="card pad" style={{ border: '1.5px solid var(--danger)', background: 'linear-gradient(180deg,var(--danger-050),#fff)' }}>
                                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                                    <span className="chip" style={{ background: 'var(--danger)', color: '#fff' }}>CẦN ĐÓNG</span>
+                                    <span className="chip" style={{ background: 'var(--danger)', color: '#fff' }}>{assignment.status === 'rejected' ? 'BỊ TỪ CHỐI · ĐÓNG LẠI' : 'CẦN ĐÓNG'}</span>
                                     <b className="amt-neg" style={{ fontSize: 18 }}>{fmtMoney(campaign.amount_per_member)}</b>
                                 </div>
                                 <div className="match-title" style={{ fontSize: 15 }}>{campaign.name}</div>
@@ -272,11 +281,17 @@ export default function HomePage() {
                                         disabled={acting || !bill?.file} onClick={() => handleQuickConfirm(campaign.id, assignment.user_id)}>
                                         {acting ? 'Đang xử lý...' : 'Xác nhận đã đóng'}
                                     </button>
-                                    <button className="btn btn-ghost" style={{ padding: '13px 16px', color: 'var(--danger)' }}
-                                        disabled={acting} onClick={() => handleQuickReject(campaign.id, assignment.user_id)}>
-                                        Từ chối
-                                    </button>
                                 </div>
+                                {assignment.status === 'pending_confirmation' && (
+                                    <button
+                                        className="btn btn-ghost btn-block"
+                                        style={{ marginTop: 8, minHeight: 40, fontSize: 13, color: 'var(--danger)', border: 'none' }}
+                                        disabled={acting}
+                                        onClick={() => setRejectTarget({ campaignId: campaign.id, userId: assignment.user_id })}
+                                    >
+                                        Từ chối khoản này
+                                    </button>
+                                )}
                             </div>
                         )
                     })}
@@ -319,7 +334,7 @@ export default function HomePage() {
                             {response === null && !isDeadlinePassed && (
                                 <div style={{ display: 'flex', gap: 10, marginTop: 15 }}>
                                     <button className="btn btn-primary" style={{ flex: 1, padding: 15, opacity: checkingIn ? 0.6 : 1 }} disabled={checkingIn} onClick={() => handleRespond('yes')}>
-                                        {checkingIn ? 'Đang xử lý...' : '✓ Điểm danh ngay · +10 điểm'}
+                                        {checkingIn ? 'Đang xử lý...' : '✓ Điểm danh ngay'}
                                     </button>
                                     <button className="btn btn-ghost" style={{ padding: '15px 18px', opacity: checkingIn ? 0.6 : 1 }} disabled={checkingIn} onClick={() => handleRespond('no')}>
                                         Vắng mặt
@@ -361,7 +376,7 @@ export default function HomePage() {
                                 <div className="sec-title">Sắp diễn ra<a role="button" tabIndex={0} onClick={() => router.push('/app/attendance')}>Xem tất cả</a></div>
                             </div>
                             {upcoming.map(s => (
-                                <div className="row" key={s.id}>
+                                <div className="row" key={s.id} role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance')}>
                                     <div className="lead" style={{ background: s.session_type === 'match' ? 'var(--blue-050)' : 'var(--brand-050)' }}>
                                         {s.session_type === 'match' ? '⚽' : '🏃'}
                                     </div>
@@ -405,6 +420,18 @@ export default function HomePage() {
                     </div>
                 )}
             </div>
+
+            <Modal open={!!rejectTarget} onClose={() => setRejectTarget(null)} title="Từ chối khoản thu?" maxWidth={380}>
+                <p style={{ fontSize: 14, color: 'var(--ink-2)', marginBottom: 16 }}>Bạn chắc chắn muốn từ chối khoản thu này? Quản lý sẽ được thông báo.</p>
+                <div style={{ display: 'flex', gap: 10 }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setRejectTarget(null)}>Huỷ</button>
+                    <button className="btn btn-danger" style={{ flex: 1 }} onClick={async () => {
+                        const t = rejectTarget
+                        setRejectTarget(null)
+                        if (t) await handleQuickReject(t.campaignId, t.userId)
+                    }}>Từ chối</button>
+                </div>
+            </Modal>
         </div>
     )
 }

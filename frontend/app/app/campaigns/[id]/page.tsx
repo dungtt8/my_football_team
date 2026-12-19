@@ -6,7 +6,9 @@ import { useAuth } from '@/hooks/useAuth'
 import { useCampaign, Campaign, CampaignReport } from '@/hooks/useCampaign'
 import { useApi } from '@/hooks/useApi'
 import { useToast } from '@/hooks/useToast'
-import { ArrowLeft, ArrowClockwise } from 'phosphor-react'
+import { ArrowLeft, UserPlus, Coins, Clock, Paperclip, Bell } from 'phosphor-react'
+import { Modal } from '@/components/Common/Modal'
+import { formatMoney } from '@/components/Finance/formatMoney'
 
 export default function CampaignDetailPage() {
     const router = useRouter()
@@ -55,6 +57,8 @@ export default function CampaignDetailPage() {
     // a different amount than the campaign default (teams don't always
     // collect the same amount from every member).
     const [approveAmounts, setApproveAmounts] = useState<Record<string, string>>({})
+    // Confirmation step for destructive actions (reject / exempt)
+    const [confirm, setConfirm] = useState<{ title: string; text: string; label: string; danger?: boolean; run: () => Promise<unknown>; done: string } | null>(null)
 
     useEffect(() => {
         if (authLoading) return
@@ -232,10 +236,7 @@ export default function CampaignDetailPage() {
 
     const fmtDate = (d: string) =>
         new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
-    const fmtMoney = (n?: number | string) => {
-        const num = Number(n) || 0;
-        return num.toLocaleString('vi-VN', { style: 'currency', currency: 'VND' });
-    };
+    const fmtMoney = formatMoney
 
     if (isLoading) return (
         <div className="screen-body" style={{ maxWidth: 900, margin: '0 auto', width: '100%' }}>
@@ -264,22 +265,22 @@ export default function CampaignDetailPage() {
             {/* Hero */}
             <div className="card pad">
                 <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-                        <div className="crest">💰</div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                        <div className="crest"><Coins size={22} weight="fill" /></div>
                         <div>
                             <div className="eyebrow">Khoản thu</div>
                             <h1 style={{ fontSize: 21, marginTop: 2 }}>{campaign.name}</h1>
                         </div>
                     </div>
-                    <span className={campaign.status === 'active' ? 'chip live' : 'chip soft'}>
+                    <span className={campaign.status === 'active' ? 'chip live' : 'chip soft'} style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
                         {campaign.status === 'active' && <i className="live-dot" />}
-                        {campaign.status === 'active' ? 'Đang hoạt động' : 'Đã đóng'}
+                        {campaign.status === 'active' ? 'Đang thu' : 'Đã đóng'}
                     </span>
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 16 }}>
                     <span className="chip gold">{fmtMoney(campaign.amount_per_member)} / thành viên</span>
-                    {campaign.deadline && <span className="chip blue">⏰ Hạn: {fmtDate(campaign.deadline)}</span>}
+                    {campaign.deadline && <span className="chip blue"><Clock size={14} weight="bold" />Hạn: {fmtDate(campaign.deadline)}</span>}
                 </div>
 
                 {campaign.description && (
@@ -355,7 +356,7 @@ export default function CampaignDetailPage() {
                         {billPreview ? (
                             <img src={billPreview} alt="Xem trước hoá đơn" style={{ width: '100%', maxHeight: 220, objectFit: 'contain' }} />
                         ) : (
-                            <span style={{ fontSize: 13, color: 'var(--ink-3)', padding: '32px 0' }}>📎 Chạm để chọn ảnh từ máy</span>
+                            <span style={{ fontSize: 13, color: 'var(--ink-3)', padding: '32px 0', display: 'inline-flex', alignItems: 'center', gap: 6 }}><Paperclip size={16} weight="bold" />Chạm để chọn ảnh từ máy</span>
                         )}
                     </label>
                     <input
@@ -371,7 +372,7 @@ export default function CampaignDetailPage() {
                             className="btn btn-primary" style={{ flex: 1, padding: '12px 0', opacity: (isActing || !billFile) ? 0.6 : 1 }}>
                             {isUploading ? 'Đang tải ảnh lên...' : isActing ? 'Đang xác nhận...' : 'Xác nhận đã đóng quỹ'}
                         </button>
-                        <button disabled={isActing} onClick={() => act(() => memberReject(id, user!.id), 'Đã từ chối')}
+                        <button disabled={isActing} onClick={() => setConfirm({ title: 'Từ chối đóng quỹ?', text: 'Bạn xác nhận không đóng khoản này.', label: 'Từ chối', danger: true, run: () => memberReject(id, user!.id), done: 'Đã từ chối' })}
                             className="btn btn-ghost" style={{ padding: '12px 18px', color: 'var(--danger)' }}>
                             Từ chối
                         </button>
@@ -391,16 +392,8 @@ export default function CampaignDetailPage() {
                 <div>
                     <div className="sec-title" style={{ marginBottom: 12, display: 'flex', alignItems: 'center', gap: 8 }}>
                         Danh sách phân công
-                        <button
-                            onClick={handleOpenAddMembersModal}
-                            title="Thêm thành viên chưa có trong danh sách"
-                            style={{
-                                display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
-                                width: 26, height: 26, borderRadius: 8, border: 'none', background: 'transparent',
-                                cursor: 'pointer', color: 'var(--ink-3)', padding: 0,
-                            }}
-                        >
-                            <ArrowClockwise size={16} weight="bold" />
+                        <button onClick={handleOpenAddMembersModal} className="btn btn-ghost btn-sm" style={{ marginLeft: 'auto', padding: '6px 12px', gap: 6 }}>
+                            <UserPlus size={16} weight="bold" />Thêm thành viên
                         </button>
                     </div>
                     <div className="card">
@@ -429,24 +422,30 @@ export default function CampaignDetailPage() {
                                     </div>
                                 </div>
                                 {a.status === 'pending_approval' && (
-                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            value={getApproveAmount(a.user_id)}
-                                            onChange={(e) => setApproveAmounts(prev => ({ ...prev, [a.user_id]: e.target.value }))}
-                                            title="Số tiền duyệt cho thành viên này"
-                                            style={{
-                                                width: 92, padding: '7px 8px', fontSize: 13, fontWeight: 600,
-                                                border: '1.5px solid var(--line)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)',
-                                            }}
-                                        />
-                                        <button disabled={isActing} onClick={() => handleApprove(a.user_id)}
-                                            className="btn btn-primary btn-sm">Duyệt</button>
-                                        <button disabled={isActing} onClick={() => act(() => coManagerExempt(id, a.user_id), 'Đã miễn')}
-                                            className="btn btn-ghost btn-sm">Miễn</button>
-                                        <button disabled={isActing} onClick={() => act(() => coManagerReject(id, a.user_id), 'Đã từ chối')}
-                                            className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }}>Từ chối</button>
+                                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                                        <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--ink-3)' }}>
+                                            Số tiền duyệt
+                                            <input
+                                                type="number"
+                                                min="0"
+                                                inputMode="numeric"
+                                                value={getApproveAmount(a.user_id)}
+                                                onChange={(e) => setApproveAmounts(prev => ({ ...prev, [a.user_id]: e.target.value }))}
+                                                style={{
+                                                    flex: 1, minWidth: 0, padding: '8px 10px', fontSize: 14, fontWeight: 600, textAlign: 'right',
+                                                    border: '1.5px solid var(--line)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)',
+                                                }}
+                                            />
+                                            <span>đ</span>
+                                        </label>
+                                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                                            <button disabled={isActing} onClick={() => handleApprove(a.user_id)}
+                                                className="btn btn-primary btn-sm" style={{ padding: '10px 6px' }}>Duyệt</button>
+                                            <button disabled={isActing} onClick={() => setConfirm({ title: 'Miễn khoản này?', text: `${a.full_name || 'Thành viên'} sẽ được miễn đóng khoản này.`, label: 'Miễn', run: () => coManagerExempt(id, a.user_id), done: 'Đã miễn' })}
+                                                className="btn btn-ghost btn-sm" style={{ padding: '10px 6px' }}>Miễn</button>
+                                            <button disabled={isActing} onClick={() => setConfirm({ title: 'Từ chối khoản đóng?', text: `Từ chối khoản đóng của ${a.full_name || 'thành viên'}.`, label: 'Từ chối', danger: true, run: () => coManagerReject(id, a.user_id), done: 'Đã từ chối' })}
+                                                className="btn btn-ghost btn-sm" style={{ padding: '10px 6px', color: 'var(--danger)' }}>Từ chối</button>
+                                        </div>
                                     </div>
                                 )}
                                 {a.status === 'rejected' && (
@@ -457,7 +456,7 @@ export default function CampaignDetailPage() {
                                 )}
                                 {a.status === 'pending_confirmation' && (
                                     <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-                                        <button disabled={isActing} onClick={() => act(() => coManagerExempt(id, a.user_id), 'Đã miễn')}
+                                        <button disabled={isActing} onClick={() => setConfirm({ title: 'Miễn khoản này?', text: `${a.full_name || 'Thành viên'} sẽ được miễn đóng khoản này.`, label: 'Miễn', run: () => coManagerExempt(id, a.user_id), done: 'Đã miễn' })}
                                             className="btn btn-ghost btn-sm">Miễn</button>
                                     </div>
                                 )}
@@ -469,8 +468,8 @@ export default function CampaignDetailPage() {
 
             {isManager && campaign.status === 'active' && (breakdown?.pending_confirmation ?? 0) > 0 && (
                 <button disabled={isActing} onClick={handleRemindCampaign}
-                    className="btn btn-ghost btn-block">
-                    🔔 Nhắc đóng quỹ ({breakdown?.pending_confirmation} chưa đóng)
+                    className="btn btn-ghost btn-block" style={{ gap: 8 }}>
+                    <Bell size={16} weight="bold" />Nhắc đóng quỹ ({breakdown?.pending_confirmation} chưa đóng)
                 </button>
             )}
 
@@ -482,68 +481,52 @@ export default function CampaignDetailPage() {
             )}
 
             {/* Add missing members modal */}
-            {showAddMembersModal && (
-                <div
-                    style={{
-                        position: 'fixed', inset: 0, background: 'rgba(15,23,42,0.5)',
-                        display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 50, padding: 20,
-                    }}
-                    onClick={() => !isAddingMembers && setShowAddMembersModal(false)}
-                >
-                    <div
-                        className="card pad"
-                        style={{ width: '100%', maxWidth: 420, maxHeight: '80vh', display: 'flex', flexDirection: 'column' }}
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                            <h2 style={{ fontSize: 17, fontWeight: 700, margin: 0 }}>Thêm thành viên</h2>
-                            <button onClick={() => setShowAddMembersModal(false)} className="btn btn-ghost btn-sm" style={{ padding: '4px 8px' }}>✕</button>
-                        </div>
-                        <p style={{ fontSize: 13, color: 'var(--ink-3)', marginBottom: 14 }}>
-                            Thành viên active trong đội nhưng chưa có trong danh sách phân công của khoản thu này.
-                        </p>
-
-                        {isLoadingMissing ? (
-                            <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--ink-3)', fontSize: 13 }}>Đang tải...</div>
-                        ) : missingMembers.length === 0 ? (
-                            <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--ink-3)', fontSize: 13 }}>
-                                Không có thành viên nào thiếu — danh sách đã đầy đủ.
-                            </div>
-                        ) : (
-                            <div style={{ overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
-                                {missingMembers.map((m) => (
-                                    <label
-                                        key={m.user_id}
-                                        style={{
-                                            display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
-                                            border: '1px solid var(--line)', borderRadius: 10, cursor: 'pointer',
-                                            background: selectedMissingIds.has(m.user_id) ? 'var(--brand-050)' : 'transparent',
-                                        }}
-                                    >
-                                        <input
-                                            type="checkbox"
-                                            checked={selectedMissingIds.has(m.user_id)}
-                                            onChange={() => toggleMissingMember(m.user_id)}
-                                        />
-                                        <span style={{ fontSize: 14, fontWeight: 600 }}>{m.full_name}</span>
-                                    </label>
-                                ))}
-                            </div>
-                        )}
-
-                        {missingMembers.length > 0 && (
-                            <button
-                                disabled={isAddingMembers || selectedMissingIds.size === 0}
-                                onClick={handleConfirmAddMembers}
-                                className="btn btn-primary btn-block"
-                                style={{ opacity: (isAddingMembers || selectedMissingIds.size === 0) ? 0.6 : 1 }}
-                            >
-                                {isAddingMembers ? 'Đang thêm...' : `Thêm ${selectedMissingIds.size} thành viên đã chọn`}
-                            </button>
-                        )}
+            <Modal open={showAddMembersModal} onClose={() => setShowAddMembersModal(false)} title="Thêm thành viên" busy={isAddingMembers}>
+                <p style={{ fontSize: 13, color: 'var(--ink-3)', marginBottom: 14 }}>
+                    Thành viên active trong đội nhưng chưa có trong danh sách phân công của khoản thu này.
+                </p>
+                {isLoadingMissing ? (
+                    <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--ink-3)', fontSize: 13 }}>Đang tải...</div>
+                ) : missingMembers.length === 0 ? (
+                    <div style={{ padding: '24px 0', textAlign: 'center', color: 'var(--ink-3)', fontSize: 13 }}>
+                        Không có thành viên nào thiếu — danh sách đã đầy đủ.
                     </div>
+                ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 16 }}>
+                        {missingMembers.map((m) => (
+                            <label
+                                key={m.user_id}
+                                style={{
+                                    display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px',
+                                    border: '1px solid var(--line)', borderRadius: 10, cursor: 'pointer',
+                                    background: selectedMissingIds.has(m.user_id) ? 'var(--brand-050)' : 'transparent',
+                                }}
+                            >
+                                <input type="checkbox" checked={selectedMissingIds.has(m.user_id)} onChange={() => toggleMissingMember(m.user_id)} />
+                                <span style={{ fontSize: 14, fontWeight: 600 }}>{m.full_name}</span>
+                            </label>
+                        ))}
+                    </div>
+                )}
+                {missingMembers.length > 0 && (
+                    <button disabled={isAddingMembers || selectedMissingIds.size === 0} onClick={handleConfirmAddMembers}
+                        className="btn btn-primary btn-block" style={{ opacity: (isAddingMembers || selectedMissingIds.size === 0) ? 0.6 : 1 }}>
+                        {isAddingMembers ? 'Đang thêm...' : `Thêm ${selectedMissingIds.size} thành viên đã chọn`}
+                    </button>
+                )}
+            </Modal>
+
+            {/* Confirm reject / exempt */}
+            <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title || ''} busy={isActing}>
+                <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 16 }}>{confirm?.text}</p>
+                <div style={{ display: 'flex', gap: 10 }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} disabled={isActing} onClick={() => setConfirm(null)}>Huỷ</button>
+                    <button className={confirm?.danger ? 'btn btn-danger' : 'btn btn-primary'} style={{ flex: 1 }} disabled={isActing}
+                        onClick={async () => { const c = confirm!; await act(c.run, c.done); setConfirm(null) }}>
+                        {isActing ? 'Đang xử lý...' : confirm?.label}
+                    </button>
                 </div>
-            )}
+            </Modal>
         </div>
     )
 }

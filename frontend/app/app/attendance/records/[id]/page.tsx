@@ -66,15 +66,15 @@ export default function AttendanceDetailPage() {
 
     if (loading && !record) {
         return (
-            <div style={{ padding: '24px 16px', paddingBottom: '100px', minHeight: '100vh' }}>
-                <div style={{ height: '400px', background: G.glass, borderRadius: '16px', animation: 'pulse 2s infinite' }} />
+            <div style={{ padding: '24px 16px', paddingBottom: '100px' }}>
+                <div className="skeleton" style={{ height: '400px', borderRadius: '16px' }} />
             </div>
         )
     }
 
     if (loadError) {
         return (
-            <div style={{ padding: '24px 16px', paddingBottom: '100px', minHeight: '100vh' }}>
+            <div style={{ padding: '24px 16px', paddingBottom: '100px' }}>
                 <button onClick={() => router.back()} style={{
                     marginBottom: '20px', padding: '8px 12px', background: 'transparent', color: G.t1,
                     border: `1px solid ${G.glassBorder}`, borderRadius: '10px', fontSize: '13px', cursor: 'pointer',
@@ -86,7 +86,7 @@ export default function AttendanceDetailPage() {
 
     if (notFound || !record) {
         return (
-            <div style={{ padding: '24px 16px', paddingBottom: '100px', minHeight: '100vh' }}>
+            <div style={{ padding: '24px 16px', paddingBottom: '100px' }}>
                 <button onClick={() => router.back()} style={{
                     marginBottom: '20px', padding: '8px 12px', background: 'transparent', color: G.t1,
                     border: `1px solid ${G.glassBorder}`, borderRadius: '10px', fontSize: '13px', cursor: 'pointer',
@@ -99,7 +99,7 @@ export default function AttendanceDetailPage() {
     const responseStyle = getResponseStyle(record.response)
 
     return (
-        <div style={{ padding: '24px 16px', paddingBottom: '100px', minHeight: '100vh' }}>
+        <div style={{ padding: '24px 16px', paddingBottom: '100px' }}>
             {/* Back Button */}
             <button
                 onClick={() => router.back()}

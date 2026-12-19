@@ -11,13 +11,9 @@ import { QRCodeSettings } from '@/components/Finance/QRCodeSettings'
 import MonthlyFundChart from '@/components/Finance/MonthlyFundChart'
 import ExpenseCalendar from '@/components/Finance/ExpenseCalendar'
 import { Viewport } from '@/components/Common/Viewport'
-
-const G = {
-    glass: '#FFFFFF', glassBorder: '#E7ECF3',
-    accent: '#12B76A', accentDim: 'rgba(18,183,106,0.12)',
-    red: '#F04438', redDim: 'rgba(240,68,56,0.12)',
-    t1: '#0B1220', t2: 'var(--ink-3)', t3: 'var(--ink-4)',
-}
+import { Modal } from '@/components/Common/Modal'
+import { formatMoney } from '@/components/Finance/formatMoney'
+import { ChartBar, Plus, CaretDown, CaretUp, Gear, ArrowUp, ArrowDown } from 'phosphor-react'
 
 export default function FinancePage() {
     const router = useRouter()
@@ -30,10 +26,12 @@ export default function FinancePage() {
     const [approvals, setApprovals] = useState<Approval[]>([])
     const [balance, setBalance] = useState<FinanceBalance | null>(null)
     const [monthlySummary, setMonthlySummary] = useState<MonthlyFinanceSummary[]>([])
-    const [isLoading, setIsLoading] = useState(false)
+    const [isLoading, setIsLoading] = useState(true)
     const [showForm, setShowForm] = useState(false)
     const [formDate, setFormDate] = useState<string | undefined>(undefined)
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [approveModal, setApproveModal] = useState<Approval | null>(null)
+    const [showSettings, setShowSettings] = useState(false)
     const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null)
     const [rejectReason, setRejectReason] = useState('')
     const [processingId, setProcessingId] = useState<string | null>(null)
@@ -94,7 +92,8 @@ export default function FinancePage() {
         setProcessingId(id)
         try {
             await approveTransaction(id)
-            toast('Đã duyệt', 'success')
+            toast('Đã duyệt khoản chi', 'success')
+            setApproveModal(null)
             const [app, bal] = await Promise.all([getPendingApprovals(), getFinanceBalance()])
             setApprovals(app); setBalance(bal)
         } catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
@@ -107,14 +106,14 @@ export default function FinancePage() {
         setProcessingId(rejectModal.id)
         try {
             await rejectTransaction(rejectModal.id, rejectReason.trim())
-            toast('Đã từ chối', 'success')
+            toast('Đã từ chối khoản chi', 'success')
             setRejectModal(null); setRejectReason('')
             setApprovals(await getPendingApprovals())
         } catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
         finally { setProcessingId(null) }
     }
 
-    const fmtMoney = (n: number) => (n?.toLocaleString('vi-VN') ?? '0') + 'đ'
+    const fmtMoney = formatMoney
     const fmtDate = (d: string | undefined) => d ? new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }) : ''
 
     // ---- Reusable pieces ----
@@ -123,7 +122,7 @@ export default function FinancePage() {
         <div className="hero" style={{ background: 'linear-gradient(135deg,#0C2A20,#0F3D2C 55%,#12B76A 140%)' }}>
             <div className="pitch-lines" />
             <div className="sub" style={{ position: 'relative', zIndex: 2 }}>Số dư quỹ hiện tại</div>
-            <h2 style={{ fontSize: 32, position: 'relative', zIndex: 2, color: '#ffb923' }}>
+            <h2 style={{ fontSize: 32, position: 'relative', zIndex: 2, color: 'var(--gold)' }}>
                 {balance?.totalBalance != null ? fmtMoney(balance.totalBalance) : '—'}
             </h2>
             <div className="hero-stats">
@@ -143,7 +142,7 @@ export default function FinancePage() {
         <div className="dgrid-3">
             <div className="hero" style={{ background: 'linear-gradient(135deg,#0C2A20,#0F3D2C 55%,#12B76A 140%)', padding: 20 }}>
                 <div className="sub" style={{ position: 'relative', zIndex: 2 }}>Số dư quỹ</div>
-                <h2 style={{ fontSize: 28, position: 'relative', zIndex: 2, marginTop: 2, color: '#ffb923' }}>{balance?.totalBalance != null ? fmtMoney(balance.totalBalance) : '—'}</h2>
+                <h2 style={{ fontSize: 28, position: 'relative', zIndex: 2, marginTop: 2, color: 'var(--gold)' }}>{balance?.totalBalance != null ? fmtMoney(balance.totalBalance) : '—'}</h2>
             </div>
             <div className="card pad">
                 <div className="l" style={{ color: 'var(--ink-3)', fontWeight: 600 }}>Thu tháng này</div>
@@ -158,22 +157,22 @@ export default function FinancePage() {
 
     const approvalQueueEl = isManager && approvals.length > 0 && (
         <div>
-            <div className="sec-title" style={{ marginBottom: 12 }}>Chờ duyệt ({approvals.length})</div>
+            <div className="sec-title" style={{ marginBottom: 12 }}>Chờ duyệt khoản chi ({approvals.length})</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {approvals.map((a: Approval) => (
                     <div key={a.id} className="card pad">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 12 }}>
-                            <div>
-                                <p style={{ margin: 0, fontSize: 14, fontWeight: 600, color: G.t1 }}>{a.description || 'Báo cáo chi tiêu'}</p>
-                                <p style={{ margin: '3px 0 0', fontSize: 12, color: G.t3 }}>{a.submitted_by_name || 'Thành viên'} · {fmtDate(a.transaction_date || a.created_at)}</p>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, marginBottom: 12 }}>
+                            <div style={{ minWidth: 0 }}>
+                                <p style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{a.description || 'Báo cáo chi tiêu'}</p>
+                                <p style={{ margin: '3px 0 0', fontSize: 12, color: 'var(--ink-3)' }}>{a.submitted_by_name || 'Thành viên'} · {fmtDate(a.transaction_date || a.created_at)}</p>
                             </div>
-                            <p style={{ margin: 0, fontSize: 16, fontWeight: 700, color: G.accent }}>{fmtMoney(a.amount)}</p>
+                            <b className={a.transaction_type === 'income' ? 'amt-pos' : 'amt-neg'} style={{ fontSize: 16, whiteSpace: 'nowrap' }}>
+                                {a.transaction_type === 'income' ? '+' : '-'}{fmtMoney(a.amount)}
+                            </b>
                         </div>
-                        <div style={{ display: 'flex', gap: 8 }}>
-                            <button disabled={processingId === a.id} onClick={() => handleApprove(a.id)} style={{ flex: 1, padding: 9, borderRadius: 10, background: G.accentDim, color: G.accent, fontWeight: 600, fontSize: 13, cursor: processingId === a.id ? 'not-allowed' : 'pointer', border: `1px solid rgba(18,183,106,0.25)`, opacity: processingId === a.id ? 0.6 : 1 } as React.CSSProperties}>
-                                {processingId === a.id ? 'Đang xử lý...' : 'Duyệt'}
-                            </button>
-                            <button disabled={processingId === a.id} onClick={() => { setRejectModal({ id: a.id }); setRejectReason('') }} style={{ flex: 1, padding: 9, borderRadius: 10, border: `1px solid rgba(240,68,56,0.25)`, background: G.redDim, color: G.red, fontWeight: 600, fontSize: 13, cursor: processingId === a.id ? 'not-allowed' : 'pointer', opacity: processingId === a.id ? 0.6 : 1 }}>Từ chối</button>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                            <button className="btn btn-primary btn-sm" disabled={processingId === a.id} onClick={() => setApproveModal(a)}>Duyệt</button>
+                            <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} disabled={processingId === a.id} onClick={() => { setRejectModal({ id: a.id }); setRejectReason('') }}>Từ chối</button>
                         </div>
                     </div>
                 ))}
@@ -181,7 +180,39 @@ export default function FinancePage() {
         </div>
     )
 
-    const calendarEl = (
+    const recentEl = (
+        <div>
+            <div className="sec-title" style={{ marginBottom: 12 }}>Giao dịch gần đây</div>
+            {isLoading ? (
+                <div className="skeleton" style={{ height: 150 }} />
+            ) : transactions.length === 0 ? (
+                <div className="card empty">Chưa có giao dịch nào</div>
+            ) : (
+                <div className="card">
+                    {transactions.map(tx => {
+                        const income = tx.transaction_type === 'income'
+                        return (
+                            <div key={tx.id} role="button" tabIndex={0} className="row" style={{ cursor: 'pointer' }}
+                                onClick={() => router.push(`/app/finance/${tx.id}`)}
+                                onKeyDown={e => { if (e.key === 'Enter') router.push(`/app/finance/${tx.id}`) }}>
+                                <div className="lead" style={{ background: income ? 'var(--brand-050)' : 'var(--danger-050)', color: income ? 'var(--brand-700)' : 'var(--danger)' }}>
+                                    {income ? <ArrowDown size={20} weight="bold" /> : <ArrowUp size={20} weight="bold" />}
+                                </div>
+                                <div className="rc">
+                                    <b>{tx.description || (income ? 'Khoản thu' : 'Chi tiêu')}</b>
+                                    <small>{fmtDate(tx.transaction_date || tx.created_at)}{tx.status === 'pending' ? ' · Chờ duyệt' : ''}</small>
+                                </div>
+                                <span className={income ? 'amt-pos' : 'amt-neg'}>{income ? '+' : '-'}{fmtMoney(tx.amount)}</span>
+                            </div>
+                        )
+                    })}
+                </div>
+            )}
+        </div>
+    )
+
+    // Mount the calendar only once auth is ready so it never calls the API too early
+    const calendarEl = !authLoading && !!user && (
         <ExpenseCalendar
             refreshKey={`${team?.id}-${calendarKey}`}
             loadMonth={(from, to) => listTransactions({ from, to, limit: 100 })}
@@ -191,12 +222,24 @@ export default function FinancePage() {
         />
     )
 
-    const reportButtonEl = (
-        <button className="btn btn-ghost btn-block" onClick={() => router.push('/app/finance/report')}>📊 Báo cáo thu theo thành viên</button>
+    // Member income report is a manager-level view
+    const reportButtonEl = isManager && (
+        <button className="btn btn-ghost btn-block" style={{ gap: 8 }} onClick={() => router.push('/app/finance/report')}><ChartBar size={18} weight="bold" />Báo cáo thu theo thành viên</button>
     )
 
     const createButtonEl = (
-        <button className="btn btn-ghost btn-block" onClick={() => { setFormDate(undefined); setShowForm(true) }}>+ Báo cáo khoản chi</button>
+        <button className="btn btn-ghost btn-block" style={{ gap: 8 }} onClick={() => { setFormDate(undefined); setShowForm(true) }}><Plus size={18} weight="bold" />Báo cáo khoản chi</button>
+    )
+
+    // Payment settings are rarely used, so keep them collapsed at the bottom (owner only)
+    const settingsEl = role === 'owner' && (
+        <div>
+            <button className="btn btn-ghost btn-block" style={{ gap: 8, justifyContent: 'space-between' }} aria-expanded={showSettings} onClick={() => setShowSettings(v => !v)}>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><Gear size={18} weight="bold" />Cài đặt thanh toán (ngân hàng / QR)</span>
+                {showSettings ? <CaretUp size={16} weight="bold" /> : <CaretDown size={16} weight="bold" />}
+            </button>
+            {showSettings && <div style={{ marginTop: 12 }}><QRCodeSettings isOwner /></div>}
+        </div>
     )
 
     return (
@@ -217,83 +260,52 @@ export default function FinancePage() {
             {/* Payment QR Display - Show when payment deadline is active */}
             <PaymentQRDisplay />
 
-            {/* QR Code Settings - Show for owners */}
-            {role === 'owner' && <QRCodeSettings isOwner={role === 'owner'} />}
+            {/* Hero differs per viewport; everything below is mounted once */}
+            <Viewport only="mobile">{heroEl}</Viewport>
+            <Viewport only="desktop">{statCardsEl}</Viewport>
 
-            {/* Mobile layout — matches mockup M.finance: hero, approvals, expense calendar */}
-            <Viewport only="mobile">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    {heroEl}
-                    <MonthlyFundChart data={monthlySummary} />
-                    {approvalQueueEl}
-                    {calendarEl}
-                    {reportButtonEl}
-                    {createButtonEl}
-                </div>
-            </Viewport>
-
-            {/* Desktop layout — matches mockup D.finance: 3 stat cards, then full-width transactions */}
-            <Viewport only="desktop">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                    {statCardsEl}
-                    <MonthlyFundChart data={monthlySummary} />
-                    {approvalQueueEl}
-                    {calendarEl}
-                    {reportButtonEl}
-                    {createButtonEl}
-                </div>
-            </Viewport>
+            {approvalQueueEl}
+            <MonthlyFundChart data={monthlySummary} />
+            {recentEl}
+            {calendarEl}
+            {reportButtonEl}
+            {createButtonEl}
+            {settingsEl}
 
             {/* Submit expense modal */}
-            {showForm && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }}
-                    onClick={() => setShowForm(false)}>
-                    <div style={{ background: '#F4F7FB', border: `1px solid ${G.glassBorder}`, borderTop: '1px solid #E7ECF3', borderRadius: '24px 24px 0 0', width: '100%', maxWidth: '600px', margin: '0 auto', maxHeight: '92vh', display: 'flex', flexDirection: 'column', animation: 'slideUp 0.25s cubic-bezier(0.34,1.56,0.64,1)', boxShadow: '0 -8px 40px rgba(0,0,0,0.6)' }}
-                        onClick={e => e.stopPropagation()}>
-                        {/* Handle bar */}
-                        <div style={{ display: 'flex', justifyContent: 'center', padding: '12px 0 4px', flexShrink: 0 }}>
-                            <div style={{ width: '36px', height: '4px', borderRadius: '2px', background: '#DDE3EC' }} />
-                        </div>
-                        {/* Header */}
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '8px 20px 16px', flexShrink: 0 }}>
-                            <div>
-                                <p style={{ margin: 0, fontSize: '12px', fontWeight: 700, letterSpacing: '0.12em', textTransform: 'uppercase', color: '#F5A623' }}>Chi tiêu</p>
-                                <h2 style={{ margin: '2px 0 0', fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1 }}>Báo cáo khoản chi</h2>
-                            </div>
-                            <button onClick={() => setShowForm(false)} style={{ width: '34px', height: '34px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, background: G.glass, color: G.t2, cursor: 'pointer', fontSize: '16px', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>✕</button>
-                        </div>
-                        {/* Scrollable content */}
-                        <div style={{ overflowY: 'auto', flex: 1, padding: '0 20px 32px' }}>
-                            <TransactionForm initialDate={formDate} onSubmit={handleSubmit} isLoading={isSubmitting} onCancel={() => setShowForm(false)} />
-                        </div>
-                    </div>
-                </div>
-            )}
-            <style>{`
-                @keyframes slideUp {
-                    from { transform: translateY(100%); opacity: 0; }
-                    to   { transform: translateY(0);    opacity: 1; }
-                }
-            `}</style>
+            <Modal open={showForm} onClose={() => setShowForm(false)} title="Báo cáo khoản chi" eyebrow="Chi tiêu" variant="sheet" busy={isSubmitting}>
+                <TransactionForm initialDate={formDate} onSubmit={handleSubmit} isLoading={isSubmitting} onCancel={() => setShowForm(false)} />
+            </Modal>
 
-            {/* Reject modal */}
-            {rejectModal && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
-                    onClick={() => setRejectModal(null)}>
-                    <div style={{ background: '#F4F7FB', border: `1px solid ${G.glassBorder}`, borderRadius: '20px', padding: '24px', width: '100%', maxWidth: '400px' }}
-                        onClick={e => e.stopPropagation()}>
-                        <h3 style={{ margin: '0 0 16px', fontSize: '16px', fontWeight: 600, color: G.t1 }}>Lý do từ chối</h3>
-                        <textarea rows={3} value={rejectReason} onChange={e => setRejectReason(e.target.value)}
-                            placeholder="Nhập lý do..." style={{ width: '100%', padding: '12px', borderRadius: '12px', border: `1px solid ${G.glassBorder}`, background: '#F8FAFC', color: G.t1, fontSize: '14px', resize: 'none', boxSizing: 'border-box', outline: 'none' }} />
-                        <div style={{ display: 'flex', gap: '10px', marginTop: '16px' }}>
-                            <button disabled={!!processingId} onClick={() => setRejectModal(null)} style={{ flex: 1, padding: '12px', borderRadius: '12px', border: `1px solid ${G.glassBorder}`, background: 'transparent', color: G.t2, fontWeight: 500, cursor: processingId ? 'not-allowed' : 'pointer' }}>Huỷ</button>
-                            <button disabled={!rejectReason.trim() || !!processingId} onClick={handleRejectConfirm} style={{ flex: 1, padding: '12px', borderRadius: '12px', border: 'none', background: G.red, color: '#fff', fontWeight: 600, cursor: (!rejectReason.trim() || processingId) ? 'not-allowed' : 'pointer', opacity: (!rejectReason.trim() || processingId) ? 0.6 : 1 }}>
-                                {processingId ? 'Đang xử lý...' : 'Từ chối'}
+            {/* Approve confirmation: show the amount before approving */}
+            <Modal open={!!approveModal} onClose={() => setApproveModal(null)} title="Duyệt khoản chi?" busy={!!processingId}>
+                {approveModal && (
+                    <>
+                        <p style={{ margin: '0 0 4px', fontSize: 14, fontWeight: 600 }}>{approveModal.description || 'Báo cáo chi tiêu'}</p>
+                        <p style={{ margin: '0 0 12px', fontSize: 13, color: 'var(--ink-3)' }}>{approveModal.submitted_by_name || 'Thành viên'}</p>
+                        <div className="amt-neg" style={{ fontSize: 24, marginBottom: 16 }}>{fmtMoney(approveModal.amount)}</div>
+                        <div style={{ display: 'flex', gap: 10 }}>
+                            <button className="btn btn-ghost" style={{ flex: 1 }} disabled={!!processingId} onClick={() => setApproveModal(null)}>Huỷ</button>
+                            <button className="btn btn-primary" style={{ flex: 1 }} disabled={!!processingId} onClick={() => handleApprove(approveModal.id)}>
+                                {processingId ? 'Đang xử lý...' : 'Duyệt'}
                             </button>
                         </div>
-                    </div>
+                    </>
+                )}
+            </Modal>
+
+            {/* Reject modal */}
+            <Modal open={!!rejectModal} onClose={() => setRejectModal(null)} title="Từ chối khoản chi" busy={!!processingId}>
+                <label htmlFor="reject-reason" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 8 }}>Lý do từ chối</label>
+                <textarea id="reject-reason" rows={3} value={rejectReason} onChange={e => setRejectReason(e.target.value)}
+                    placeholder="Nhập lý do..." style={{ width: '100%', padding: 12, borderRadius: 12, border: '1px solid var(--line)', background: 'var(--surface-2)', color: 'var(--ink)', fontSize: 14, resize: 'none', boxSizing: 'border-box' }} />
+                <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} disabled={!!processingId} onClick={() => setRejectModal(null)}>Huỷ</button>
+                    <button className="btn btn-danger" style={{ flex: 1 }} disabled={!rejectReason.trim() || !!processingId} onClick={handleRejectConfirm}>
+                        {processingId ? 'Đang xử lý...' : 'Từ chối'}
+                    </button>
                 </div>
-            )}
+            </Modal>
         </div>
     )
 }

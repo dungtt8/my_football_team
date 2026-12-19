@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { formatMoney } from './formatMoney'
 import { Approval } from '@/hooks/useFinance'
 
 interface ApprovalItemProps {
@@ -10,14 +11,7 @@ interface ApprovalItemProps {
   isLoading?: boolean
 }
 
-const formatCurrency = (value: number): string => {
-  return new Intl.NumberFormat('vi-VN', {
-    style: 'currency',
-    currency: 'VND',
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  }).format(value)
-}
+const formatCurrency = formatMoney
 
 const formatDate = (dateString: string): string => {
   return new Date(dateString).toLocaleDateString('vi-VN', {

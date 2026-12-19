@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useTeam, TeamMember } from '@/hooks/useTeam'
 import { useToast } from '@/hooks/useToast'
+import { Modal } from '@/components/Common/Modal'
 
 const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
@@ -15,7 +16,7 @@ const G = {
 }
 
 const ROLE_LABELS: Record<string, string> = {
-    owner: 'Chủ đội', co_manager: 'Phó quản lý', member: 'Thành viên',
+    owner: 'Chủ đội', manager: 'Quản lý', co_manager: 'Phó quản lý', member: 'Thành viên',
 }
 const ROLE_OPTIONS = [
     { value: 'member', label: 'Thành viên' },
@@ -31,7 +32,7 @@ const roleBorder = (r: string) =>
 
 export default function TeamMembersPage() {
     const router = useRouter()
-    const { user, role } = useAuth()
+    const { user, role, team } = useAuth()
     const { toast } = useToast()
     const { listMembers, updateMemberRole, deactivateMember, kickMember, loading } = useTeam()
     const isOwner = role === 'owner'
@@ -42,10 +43,12 @@ export default function TeamMembersPage() {
     const [isUpdating, setIsUpdating] = useState(false)
     const [confirmAction, setConfirmAction] = useState<{ type: 'kick' | 'deactivate'; memberId: number; memberName: string } | null>(null)
     const [isActioning, setIsActioning] = useState(false)
+    const [search, setSearch] = useState('')
 
     useEffect(() => {
         listMembers(true).then(setMembers).catch(() => toast('Không thể tải danh sách', 'error'))
-    }, [])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [team?.id])
 
     const openEdit = (m: TeamMember) => {
         setEditing({ id: m.id, currentRole: m.role })
@@ -87,6 +90,11 @@ export default function TeamMembersPage() {
         } catch (e: any) { toast(e?.message || 'Lỗi tạm dừng thành viên', 'error') }
         finally { setIsActioning(false) }
     }
+
+    const q = search.trim().toLowerCase()
+    const visible = q
+        ? members.filter(m => `${m.full_name || ''} ${m.phone || ''} ${m.email || ''} ${m.jersey_number || ''}`.toLowerCase().includes(q))
+        : members
 
     const initials = (name: string) => name.split(' ').map(w => w[0]).slice(-2).join('').toUpperCase()
 
@@ -137,6 +145,15 @@ export default function TeamMembersPage() {
                 {members.some(m => m.status === 'inactive') && ` · ${members.filter(m => m.status === 'inactive').length} đang tạm dừng`}
             </p>
 
+            <input
+                type="search"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                placeholder="Tìm theo tên, SĐT, số áo…"
+                aria-label="Tìm thành viên"
+                style={{ width: '100%', minHeight: 44, padding: '0 14px', marginBottom: 14, borderRadius: 12, border: `1px solid ${G.glassBorder}`, background: G.glass, fontSize: 14, color: G.t1 }}
+            />
+
             {/* Member list */}
             {loading ? (
                 <div style={{ background: G.glass, border: `1px solid ${G.glassBorder}`, borderRadius: '16px', padding: '32px', textAlign: 'center' }}>
@@ -144,8 +161,13 @@ export default function TeamMembersPage() {
                 </div>
             ) : (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                    {members.map(m => {
-                        const isMe = m.id === (user as any)?.id
+                    {visible.length === 0 && (
+                        <div style={{ background: G.glass, border: `1px solid ${G.glassBorder}`, borderRadius: 16, padding: 32, textAlign: 'center', color: G.t3, fontSize: 14 }}>
+                            {members.length === 0 ? 'Chưa có thành viên nào' : 'Không tìm thấy thành viên phù hợp'}
+                        </div>
+                    )}
+                    {visible.map(m => {
+                        const isMe = String(m.id) === String((user as any)?.id)
                         const isPaused = m.status === 'inactive'
                         return (
                             <div key={m.id} style={{
@@ -167,15 +189,15 @@ export default function TeamMembersPage() {
                                         <div style={{ minWidth: 0 }}>
                                             <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: G.t1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {m.jersey_number ? `#${m.jersey_number} ` : ''}{m.full_name}{isMe ? ' (tôi)' : ''}
-                                                {isPaused && (
-                                                    <span style={{ marginLeft: '8px', fontSize: '12px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: 'rgba(255,122,26,0.12)', color: '#FF7A1A', border: '1px solid rgba(255,122,26,0.3)' }}>
-                                                        ⏸ Tạm dừng
-                                                    </span>
-                                                )}
                                             </p>
                                             <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                                 {m.phone || m.email}
                                             </p>
+                                            {isPaused && (
+                                                <span style={{ display: 'inline-block', marginTop: 4, fontSize: '12px', fontWeight: 700, padding: '2px 8px', borderRadius: '20px', background: 'rgba(255,122,26,0.12)', color: '#B45309', border: '1px solid rgba(255,122,26,0.3)' }}>
+                                                    Tạm dừng
+                                                </span>
+                                            )}
                                         </div>
                                     </div>
                                     <span style={{ fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', background: roleBg(m.role), color: roleColor(m.role), border: `1px solid ${roleBorder(m.role)}`, flexShrink: 0 }}>
@@ -183,14 +205,14 @@ export default function TeamMembersPage() {
                                     </span>
                                 </div>
                                 {isOwner && !isMe && (
-                                    <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
-                                        <button onClick={() => openEdit(m)} style={{ padding: '6px 10px', borderRadius: '8px', background: '#F3F6FA', border: `1px solid ${G.glassBorder}`, color: G.t2, fontSize: '12px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { (e.currentTarget as any).background = G.blue; (e.currentTarget as any).color = '#FFFFFF' }} onMouseLeave={(e) => { (e.currentTarget as any).background = '#F3F6FA'; (e.currentTarget as any).color = G.t2 }}>
+                                    <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                                        <button onClick={() => openEdit(m)} style={{ minHeight: 40, padding: '8px 14px', borderRadius: '8px', background: '#F3F6FA', border: `1px solid ${G.glassBorder}`, color: G.t2, fontSize: '13px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = G.blue; e.currentTarget.style.color = '#FFFFFF' }} onMouseLeave={(e) => { e.currentTarget.style.background = '#F3F6FA'; e.currentTarget.style.color = G.t2 }}>
                                             Sửa
                                         </button>
-                                        {!isPaused && <button onClick={() => setConfirmAction({ type: 'deactivate', memberId: m.id, memberName: m.full_name })} style={{ padding: '6px 10px', borderRadius: '8px', background: 'rgba(255,122,26,0.1)', border: `1px solid rgba(255,122,26,0.2)`, color: '#FF7A1A', fontSize: '12px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { (e.currentTarget as any).background = 'rgba(255,122,26,0.2)' }} onMouseLeave={(e) => { (e.currentTarget as any).background = 'rgba(255,122,26,0.1)' }}>
+                                        {!isPaused && <button onClick={() => setConfirmAction({ type: 'deactivate', memberId: m.id, memberName: m.full_name })} style={{ minHeight: 40, padding: '8px 14px', borderRadius: '8px', background: 'rgba(255,122,26,0.1)', border: `1px solid rgba(255,122,26,0.2)`, color: '#FF7A1A', fontSize: '13px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(255,122,26,0.2)' }} onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(255,122,26,0.1)' }}>
                                             Tạm dừng
                                         </button>}
-                                        <button onClick={() => setConfirmAction({ type: 'kick', memberId: m.id, memberName: m.full_name })} style={{ padding: '6px 10px', borderRadius: '8px', background: G.redDim, border: `1px solid rgba(240,68,56,0.2)`, color: G.red, fontSize: '12px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { (e.currentTarget as any).background = 'rgba(240,68,56,0.25)' }} onMouseLeave={(e) => { (e.currentTarget as any).background = G.redDim }}>
+                                        <button onClick={() => setConfirmAction({ type: 'kick', memberId: m.id, memberName: m.full_name })} style={{ minHeight: 40, padding: '8px 14px', borderRadius: '8px', background: G.redDim, border: `1px solid rgba(240,68,56,0.2)`, color: G.red, fontSize: '13px', cursor: 'pointer', transition: 'all 0.2s ease' }} onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(240,68,56,0.25)' }} onMouseLeave={(e) => { e.currentTarget.style.background = G.redDim }}>
                                             Loại
                                         </button>
                                     </div>
@@ -202,68 +224,60 @@ export default function TeamMembersPage() {
             )}
 
             {/* Confirm action modal */}
-            {confirmAction && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
-                    onClick={() => setConfirmAction(null)}>
-                    <div style={{ background: '#F4F7FB', border: `1px solid ${G.glassBorder}`, borderRadius: '20px', padding: '24px', width: '100%', maxWidth: '360px' }}
-                        onClick={e => e.stopPropagation()}>
-                        <h3 style={{ margin: '0 0 16px', fontSize: '17px', fontWeight: 600, color: G.t1 }}>
-                            {confirmAction.type === 'kick' ? 'Loại thành viên?' : 'Tạm dừng thành viên?'}
-                        </h3>
-                        <p style={{ margin: '0 0 20px', fontSize: '14px', color: G.t2, lineHeight: '1.5' }}>
-                            {confirmAction.type === 'kick'
-                                ? `Loại "${confirmAction.memberName}" khỏi đội. Họ sẽ không thể truy cập lại.`
-                                : `Tạm dừng "${confirmAction.memberName}". Họ sẽ có thể tham gia lại sau.`}
-                        </p>
-                        <div style={{ display: 'flex', gap: '10px' }}>
-                            <button onClick={() => setConfirmAction(null)} style={{ flex: 1, padding: '12px', borderRadius: '12px', border: `1px solid ${G.glassBorder}`, background: 'transparent', color: G.t2, fontWeight: 500, cursor: 'pointer' }}>Huỷ</button>
-                            <button
-                                onClick={confirmAction.type === 'kick' ? handleKickMember : handleDeactivateMember}
-                                disabled={isActioning}
-                                style={{
-                                    flex: 1, padding: '12px', borderRadius: '12px', border: 'none',
-                                    background: confirmAction.type === 'kick' ? G.red : '#FF7A1A',
-                                    color: '#FFFFFF', fontWeight: 700, fontSize: '14px', cursor: 'pointer',
-                                    opacity: isActioning ? 0.6 : 1
-                                }}>
-                                {isActioning ? '...' : confirmAction.type === 'kick' ? 'Loại' : 'Tạm dừng'}
-                            </button>
-                        </div>
-                    </div>
+            <Modal
+                open={!!confirmAction}
+                onClose={() => setConfirmAction(null)}
+                title={confirmAction?.type === 'kick' ? 'Loại thành viên?' : 'Tạm dừng thành viên?'}
+                maxWidth={380}
+                busy={isActioning}
+            >
+                <p style={{ margin: '0 0 20px', fontSize: '14px', color: G.t2, lineHeight: '1.5' }}>
+                    {confirmAction?.type === 'kick'
+                        ? `Loại "${confirmAction.memberName}" khỏi đội. Họ sẽ không thể truy cập lại.`
+                        : `Tạm dừng "${confirmAction?.memberName}". Họ sẽ có thể tham gia lại sau.`}
+                </p>
+                <div style={{ display: 'flex', gap: '10px' }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setConfirmAction(null)}>Huỷ</button>
+                    <button
+                        className={confirmAction?.type === 'kick' ? 'btn btn-danger' : 'btn btn-primary'}
+                        style={{ flex: 1, opacity: isActioning ? 0.6 : 1 }}
+                        disabled={isActioning}
+                        onClick={confirmAction?.type === 'kick' ? handleKickMember : handleDeactivateMember}
+                    >
+                        {isActioning ? '...' : confirmAction?.type === 'kick' ? 'Loại' : 'Tạm dừng'}
+                    </button>
                 </div>
-            )}
+            </Modal>
 
             {/* Edit role modal */}
-            {editing && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '20px' }}
-                    onClick={() => setEditing(null)}>
-                    <div style={{ background: '#F4F7FB', border: `1px solid ${G.glassBorder}`, borderRadius: '20px', padding: '24px', width: '100%', maxWidth: '360px' }}
-                        onClick={e => e.stopPropagation()}>
-                        <h3 style={{ margin: '0 0 20px', fontSize: '17px', fontWeight: 600, color: G.t1 }}>Đổi quyền thành viên</h3>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '20px' }}>
-                            {ROLE_OPTIONS.map(opt => (
-                                <button key={opt.value} onClick={() => setSelectedRole(opt.value)} style={{
-                                    display: 'flex', alignItems: 'center', justifyContent: 'space-between',
-                                    padding: '14px 16px', borderRadius: '12px', cursor: 'pointer',
-                                    background: selectedRole === opt.value ? roleBg(opt.value) : '#F8FAFC',
-                                    border: `1px solid ${selectedRole === opt.value ? roleBorder(opt.value) : '#FFFFFF'}`,
-                                    color: selectedRole === opt.value ? roleColor(opt.value) : G.t2,
-                                    fontWeight: selectedRole === opt.value ? 600 : 400, fontSize: '14px',
-                                }}>
-                                    {opt.label}
-                                    {selectedRole === opt.value && <span>✓</span>}
-                                </button>
-                            ))}
-                        </div>
-                        <div style={{ display: 'flex', gap: '10px' }}>
-                            <button onClick={() => setEditing(null)} style={{ flex: 1, padding: '12px', borderRadius: '12px', border: `1px solid ${G.glassBorder}`, background: 'transparent', color: G.t2, fontWeight: 500, cursor: 'pointer' }}>Huỷ</button>
-                            <button onClick={handleUpdateRole} disabled={isUpdating} style={{ flex: 1, padding: '12px', borderRadius: '12px', border: 'none', background: G.accent, color: '#FFFFFF', fontWeight: 700, fontSize: '14px', cursor: 'pointer', opacity: isUpdating ? 0.6 : 1 }}>
-                                {isUpdating ? '...' : 'Xác nhận'}
-                            </button>
-                        </div>
-                    </div>
+            <Modal open={!!editing} onClose={() => setEditing(null)} title="Đổi quyền thành viên" maxWidth={380} busy={isUpdating}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', marginBottom: '16px' }}>
+                    {ROLE_OPTIONS.map(opt => (
+                        <button key={opt.value} onClick={() => setSelectedRole(opt.value)} style={{
+                            display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                            minHeight: 48, padding: '12px 16px', borderRadius: '12px', cursor: 'pointer',
+                            background: selectedRole === opt.value ? roleBg(opt.value) : '#F8FAFC',
+                            border: `1px solid ${selectedRole === opt.value ? roleBorder(opt.value) : G.glassBorder}`,
+                            color: selectedRole === opt.value ? roleColor(opt.value) : G.t2,
+                            fontWeight: selectedRole === opt.value ? 600 : 400, fontSize: '14px',
+                        }}>
+                            {opt.label}
+                            {selectedRole === opt.value && <span>✓</span>}
+                        </button>
+                    ))}
                 </div>
-            )}
+                {selectedRole === 'owner' && editing?.currentRole !== 'owner' && (
+                    <p style={{ margin: '0 0 16px', padding: '10px 12px', borderRadius: 10, background: 'rgba(255,122,26,0.12)', color: '#B45309', fontSize: 13, lineHeight: 1.5 }}>
+                        Cảnh báo: Chủ đội có toàn quyền với đội (cài đặt, thành viên, quỹ). Chỉ cấp cho người bạn tin tưởng.
+                    </p>
+                )}
+                <div style={{ display: 'flex', gap: '10px' }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} onClick={() => setEditing(null)}>Huỷ</button>
+                    <button className="btn btn-primary" style={{ flex: 1, opacity: isUpdating ? 0.6 : 1 }} onClick={handleUpdateRole} disabled={isUpdating}>
+                        {isUpdating ? '...' : 'Xác nhận'}
+                    </button>
+                </div>
+            </Modal>
         </div>
     )
 }

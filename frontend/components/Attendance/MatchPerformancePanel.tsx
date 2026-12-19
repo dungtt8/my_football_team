@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useCallback } from 'react'
 import { useAttendance, MatchPerformance, MotmState } from '@/hooks/useAttendance'
 import { useToast } from '@/hooks/useToast'
+import { SoccerBall, Trophy, Bell } from 'phosphor-react'
 
 const G = {
     glass: '#FFFFFF',
@@ -78,7 +79,7 @@ export default function MatchPerformancePanel({
         setVotingId(candidateId)
         try {
             setMotm(await voteMotm(sessionId, candidateId))
-            toast('Đã bình chọn MOTM', 'success')
+            toast('Đã bình chọn cầu thủ xuất sắc nhất', 'success')
         } catch (e: any) {
             toast(e?.message || 'Lỗi khi bình chọn', 'error')
         } finally {
@@ -201,13 +202,13 @@ export default function MatchPerformancePanel({
                     <div style={{ marginBottom: '16px', paddingBottom: '16px', borderBottom: `1px solid ${G.glassBorder}` }}>
                         <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-end', marginBottom: '10px' }}>
                             <div style={{ flex: 1 }}>
-                                <label style={{ fontSize: '12px', color: G.t3, display: 'block', marginBottom: '4px' }}>Bàn thắng</label>
+                                <label style={{ fontSize: '12px', color: G.t2, display: 'block', marginBottom: '4px' }}>Bàn thắng</label>
                                 <input type="number" min={0} value={myGoals}
                                     onChange={e => setMyGoals(e.target.value)}
                                     style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box' }} />
                             </div>
                             <div style={{ flex: 1 }}>
-                                <label style={{ fontSize: '12px', color: G.t3, display: 'block', marginBottom: '4px' }}>Kiến tạo</label>
+                                <label style={{ fontSize: '12px', color: G.t2, display: 'block', marginBottom: '4px' }}>Kiến tạo</label>
                                 <input type="number" min={0} value={myAssists}
                                     onChange={e => setMyAssists(e.target.value)}
                                     style={{ width: '100%', padding: '10px 12px', borderRadius: '10px', border: `1px solid ${G.glassBorder}`, fontSize: '15px', boxSizing: 'border-box' }} />
@@ -242,7 +243,7 @@ export default function MatchPerformancePanel({
                             }}>
                                 <div>
                                     <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: G.t1 }}>{p.full_name || p.email}</p>
-                                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t2 }}>⚽ {p.goals} bàn · 🅰️ {p.assists} kiến tạo</p>
+                                    <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t2, display: 'flex', alignItems: 'center', gap: 4 }}><SoccerBall size={13} /> {p.goals} bàn · {p.assists} kiến tạo</p>
                                 </div>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
                                     <span style={{
@@ -295,8 +296,8 @@ export default function MatchPerformancePanel({
                                         border: `1px solid ${isWinner ? 'rgba(245,166,35,0.25)' : G.glassBorder}`,
                                     }}>
                                         <div>
-                                            <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: G.t1 }}>
-                                                {isWinner ? '🏆 ' : ''}{c.full_name || c.email}
+                                            <p style={{ margin: 0, fontSize: '13px', fontWeight: 600, color: G.t1, display: 'flex', alignItems: 'center', gap: 4 }}>
+                                                {isWinner && <Trophy size={14} weight="fill" color={G.yellow} />}{c.full_name || c.email}
                                             </p>
                                             <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t2 }}>{c.votes} phiếu</p>
                                         </div>
@@ -317,7 +318,7 @@ export default function MatchPerformancePanel({
                             width: '100%', marginTop: '14px', padding: '12px', borderRadius: '14px', cursor: 'pointer',
                             background: 'transparent', border: `1px solid ${G.glassBorder}`,
                             color: G.t2, fontWeight: 600, fontSize: '14px', opacity: isReminding ? 0.6 : 1,
-                        }}>{isReminding ? 'Đang gửi...' : '🔔 Nhắc mọi người bình chọn MOTM'}</button>
+                        }}>{isReminding ? 'Đang gửi...' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Bell size={16} /> Nhắc mọi người bình chọn</span>}</button>
                     )}
                 </div>
             )}

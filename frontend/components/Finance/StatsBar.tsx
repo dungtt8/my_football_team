@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { formatMoney } from './formatMoney'
 
 interface StatsBarProps {
     totalBalance: number
@@ -9,14 +10,7 @@ interface StatsBarProps {
     isLoading?: boolean
 }
 
-const formatCurrency = (value: number): string => {
-    return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(value)
-}
+const formatCurrency = formatMoney
 
 const STAT_CONFIG = [
     {

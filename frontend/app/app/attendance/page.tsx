@@ -1,12 +1,23 @@
 'use client'
 
 import React, { useEffect, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useAttendance, AttendanceRecord, AttendanceSession, UserStats } from '@/hooks/useAttendance'
 import { useToast } from '@/hooks/useToast'
 import { SessionForm, SessionFormData } from '@/components/Attendance/SessionForm'
 import { Viewport } from '@/components/Common/Viewport'
+import { Modal } from '@/components/Common/Modal'
+import { SoccerBall, PersonSimpleRun, MapPin, Clock, Prohibit, CheckCircle, XCircle, Check } from 'phosphor-react'
+
+type SessionFilter = 'all' | 'training' | 'match' | 'open'
+const FILTERS: { key: SessionFilter; label: string }[] = [
+    { key: 'all', label: 'Tất cả' },
+    { key: 'training', label: 'Buổi tập' },
+    { key: 'match', label: 'Trận đấu' },
+    { key: 'open', label: 'Đang mở' },
+]
 
 export default function AttendancePage() {
     const router = useRouter()
@@ -25,6 +36,7 @@ export default function AttendancePage() {
     const [showForm, setShowForm] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
     const [error, setError] = useState<string | null>(null)
+    const [filter, setFilter] = useState<SessionFilter>('all')
 
     useEffect(() => {
         if (authLoading || !user) return
@@ -81,7 +93,7 @@ export default function AttendancePage() {
         try {
             await respondToCheckin(activeCheckinId, value)
             setMyResponse(value)
-            toast(value === 'yes' ? '✅ Điểm danh thành công! +10 điểm' : '📋 Đã báo vắng buổi này', 'success')
+            toast(value === 'yes' ? 'Điểm danh thành công! +10 điểm' : 'Đã báo vắng buổi này', 'success')
         } catch (e: any) { toast(e?.message || 'Lỗi điểm danh', 'error') }
         finally { setIsCheckingIn(false) }
     }
@@ -99,6 +111,12 @@ export default function AttendancePage() {
     }
 
     const fmtDate = (d: string) => new Date(d).toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })
+    const filteredSessions = allSessions.filter(s =>
+        filter === 'match' ? s.session_type === 'match'
+        : filter === 'training' ? s.session_type !== 'match'
+        : filter === 'open' ? s.status === 'active'
+        : true)
+    const isToday = activeSession ? new Date(activeSession.session_date).toDateString() === new Date().toDateString() : false
     const isDeadlinePassed = activeSession?.check_in_deadline ? new Date() > new Date(activeSession.check_in_deadline) : false
 
     // ---- Reusable pieces (rendered once, placed in different order/columns for mobile vs desktop) ----
@@ -114,9 +132,9 @@ export default function AttendancePage() {
         <div className="tiles">
             <div className="tile"><div className="n" style={{ color: 'var(--brand-600)' }}>{stats?.total_points ?? '—'}</div><div className="l">Điểm tháng</div></div>
             <div className="tile"><div className="n">{stats?.attended ?? '—'}</div><div className="l">Đã dự</div></div>
-            <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance/leaderboard')}>
+            <Link href="/app/attendance/leaderboard" className="tile" style={{ cursor: 'pointer', color: 'inherit', textDecoration: 'none' }}>
                 <div className="n" style={{ color: 'var(--accent-ink)' }}>{stats?.rank ? `#${stats.rank}` : '—'}</div><div className="l">Hạng</div>
-            </div>
+            </Link>
         </div>
     )
 
@@ -124,30 +142,31 @@ export default function AttendancePage() {
         <div className="checkin">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="chip live"><span className="live-dot" />BUỔI ĐANG MỞ</span>
-                <span style={{ fontSize: 26 }}>{activeSession.session_type === 'match' ? '⚽' : '🏃'}</span>
+                <span style={{ color: 'var(--brand-600)', display: 'flex' }}>{activeSession.session_type === 'match' ? <SoccerBall size={28} weight="duotone" /> : <PersonSimpleRun size={28} weight="duotone" />}</span>
             </div>
             <div className="match-title">{activeSession.session_type === 'match' ? 'Trận đấu' : 'Buổi tập'}</div>
-            <div className="meta">📍&nbsp;{activeSession.location || 'Chưa có địa điểm'} · {fmtDate(activeSession.session_date)}</div>
+            <div className="meta"><MapPin size={14} />{activeSession.location || 'Chưa có địa điểm'} · {fmtDate(activeSession.session_date)}</div>
+            {!isToday && <div className="meta" style={{ marginTop: 4 }}>Hôm nay không có buổi nào, đây là buổi đang mở gần nhất</div>}
             {activeSession.check_in_deadline && (
-                <div className="deadline" style={isDeadlinePassed ? { color: 'var(--danger)' } : undefined}>
+                <div className="deadline" style={{ display: 'flex', alignItems: 'center', gap: 6, ...(isDeadlinePassed ? { color: 'var(--danger)' } : {}) }}>
                     {isDeadlinePassed
-                        ? '⛔ Hết hạn điểm danh'
-                        : `⏰ Hạn: ${new Date(activeSession.check_in_deadline).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}`}
+                        ? <><Prohibit size={14} />Hết hạn điểm danh</>
+                        : <><Clock size={14} />Hạn: {new Date(activeSession.check_in_deadline).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</>}
                 </div>
             )}
-            {!isManager && myResponse === null && !isDeadlinePassed && activeCheckinId && (
+            {myResponse === null && !isDeadlinePassed && activeCheckinId && (
                 <div style={{ display: 'flex', gap: 10, marginTop: 15 }}>
                     <button className="btn btn-primary" style={{ flex: 1, padding: 15, opacity: isCheckingIn ? 0.6 : 1 }} disabled={isCheckingIn} onClick={() => handleRespond('yes')}>
-                        {isCheckingIn ? 'Đang xử lý...' : '✓ Điểm danh ngay'}
+                        {isCheckingIn ? 'Đang xử lý...' : 'Điểm danh ngay'}
                     </button>
                     <button className="btn btn-ghost" style={{ padding: '15px 18px', opacity: isCheckingIn ? 0.6 : 1 }} disabled={isCheckingIn} onClick={() => handleRespond('no')}>
                         Vắng mặt
                     </button>
                 </div>
             )}
-            {!isManager && myResponse === 'yes' && (
+            {myResponse === 'yes' && (
                 <>
-                    <p style={{ textAlign: 'center', color: 'var(--brand-600)', fontWeight: 600, fontSize: 14, marginTop: 14 }}>Đã điểm danh hôm nay 🎉</p>
+                    <p style={{ textAlign: 'center', color: 'var(--brand-600)', fontWeight: 600, fontSize: 14, marginTop: 14 }}>Đã điểm danh buổi này</p>
                     {!isDeadlinePassed && (
                         <button className="btn btn-ghost btn-block" style={{ marginTop: 8, opacity: isCheckingIn ? 0.6 : 1 }} disabled={isCheckingIn} onClick={() => handleRespond('no')}>
                             Đổi thành vắng mặt
@@ -155,17 +174,17 @@ export default function AttendancePage() {
                     )}
                 </>
             )}
-            {!isManager && myResponse === 'no' && (
+            {myResponse === 'no' && (
                 <>
                     <p style={{ textAlign: 'center', color: 'var(--ink-3)', fontWeight: 600, fontSize: 14, marginTop: 14 }}>Bạn đã báo vắng buổi này</p>
                     {!isDeadlinePassed && (
                         <button className="btn btn-primary btn-block" style={{ marginTop: 8, opacity: isCheckingIn ? 0.6 : 1 }} disabled={isCheckingIn} onClick={() => handleRespond('yes')}>
-                            ✓ Đổi thành có mặt
+                            <Check size={16} weight="bold" />Đổi thành có mặt
                         </button>
                     )}
                 </>
             )}
-            {!isManager && myResponse === null && !isDeadlinePassed && !activeCheckinId && (
+            {myResponse === null && !isDeadlinePassed && !activeCheckinId && (
                 <p style={{ textAlign: 'center', color: 'var(--ink-3)', fontSize: 13, marginTop: 14 }}>Đang tải phiếu điểm danh...</p>
             )}
             {isManager && (
@@ -174,33 +193,35 @@ export default function AttendancePage() {
         </div>
     ) : (
         <div className="card pad" style={{ textAlign: 'center' }}>
+            <div style={{ width: 56, height: 56, borderRadius: 18, background: 'var(--surface-2)', display: 'grid', placeItems: 'center', margin: '0 auto 12px', color: 'var(--ink-3)' }}><SoccerBall size={28} /></div>
             <p style={{ color: 'var(--ink-3)', fontSize: 14, margin: 0 }}>Chưa có buổi điểm danh nào đang mở</p>
+            {isManager && <p style={{ color: 'var(--ink-3)', fontSize: 13, margin: '6px 0 0' }}>Bấm &quot;Tạo lịch mới&quot; để bắt đầu.</p>}
         </div>
     )
 
-    const pillsEl = (
+    const pillsEl = allSessions.length > 0 && (
         <div className="pills">
-            <div className="pill on">Tất cả</div>
-            <div className="pill">Buổi tập</div>
-            <div className="pill">Trận đấu</div>
-            <div className="pill">Đang mở</div>
+            {FILTERS.map(f => (
+                <button key={f.key} type="button" className={`pill${filter === f.key ? ' on' : ''}`} aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}>{f.label}</button>
+            ))}
         </div>
     )
 
     const sessionsListEl = allSessions.length > 0 && (
         <div className="card">
-            {allSessions.map(s => {
+            {filteredSessions.length === 0 && <div className="empty">Không có buổi nào phù hợp bộ lọc</div>}
+            {filteredSessions.map(s => {
                 const isMatch = s.session_type === 'match'
                 const isPast = s.status === 'closed'
                 return (
-                    <div role="button" tabIndex={0} key={s.id} className="row" onClick={() => router.push(`/app/attendance/sessions/${s.id}`)} style={{ cursor: 'pointer', ...(isPast ? { opacity: .6 } : {}) }}>
-                        <div className="lead" style={{ background: isPast ? 'var(--surface-2)' : isMatch ? 'var(--blue-050)' : 'var(--brand-050)' }}>{isMatch ? '⚽' : '🏃'}</div>
+                    <Link key={s.id} href={`/app/attendance/sessions/${s.id}`} className="row" style={{ cursor: 'pointer', color: 'inherit', textDecoration: 'none', ...(isPast ? { opacity: .6 } : {}) }}>
+                        <div className="lead" style={{ background: isPast ? 'var(--surface-2)' : isMatch ? 'var(--blue-050)' : 'var(--brand-050)' }}>{isMatch ? <SoccerBall size={20} /> : <PersonSimpleRun size={20} />}</div>
                         <div className="rc">
                             <b>{isMatch ? 'Trận đấu' : 'Buổi tập'}{s.location ? ` · ${s.location}` : ''}</b>
                             <small>{fmtDate(s.session_date)}</small>
                         </div>
                         <span className={`badge ${isPast ? 'closed' : 'ok'}`}>{isPast ? 'Đã đóng' : 'Đang mở'}</span>
-                    </div>
+                    </Link>
                 )
             })}
         </div>
@@ -208,19 +229,20 @@ export default function AttendancePage() {
 
     const recentRecordsEl = recentRecords.length > 0 && (
         <div>
-            <div className="sec-title" style={{ marginBottom: 12 }}>Điểm danh gần đây<a role="button" tabIndex={0} onClick={() => router.push('/app/attendance/history')}>Xem tất cả</a></div>
+            <div className="sec-title" style={{ marginBottom: 12 }}>Điểm danh gần đây<Link href="/app/attendance/history">Xem tất cả</Link></div>
             <div className="card">
                 {recentRecords.slice(0, 5).map((record, idx) => {
                     const yes = record.response === 'yes'
+                    const no = record.response === 'no'
                     return (
-                        <div role="button" tabIndex={0} key={record.id || idx} className="row" onClick={() => router.push(`/app/attendance/records/${record.id}`)} style={{ cursor: 'pointer' }}>
-                            <div className="lead" style={{ background: yes ? 'var(--brand-050)' : 'var(--danger-050)' }}>{yes ? '✅' : '✖️'}</div>
+                        <Link key={record.id || idx} href={`/app/attendance/records/${record.id}`} className="row" style={{ cursor: 'pointer', color: 'inherit', textDecoration: 'none' }}>
+                            <div className="lead" style={{ background: yes ? 'var(--brand-050)' : no ? 'var(--danger-050)' : 'var(--surface-2)', color: yes ? 'var(--brand-600)' : no ? 'var(--danger)' : 'var(--ink-3)' }}>{yes ? <CheckCircle size={20} weight="fill" /> : no ? <XCircle size={20} weight="fill" /> : <Clock size={20} />}</div>
                             <div className="rc">
-                                <b>{yes ? 'Có mặt' : record.response === 'no' ? 'Vắng' : 'Chưa phản hồi'} · {record.session_type === 'match' ? 'Trận đấu' : 'Buổi tập'}</b>
+                                <b>{yes ? 'Có mặt' : no ? 'Vắng' : 'Chưa phản hồi'} · {record.session_type === 'match' ? 'Trận đấu' : 'Buổi tập'}</b>
                                 <small>{record.session_date ? new Date(record.session_date).toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit' }) : 'N/A'}</small>
                             </div>
-                            <span className={yes ? 'amt-pos' : 'amt-neg'}>{yes ? '+10' : '0'}</span>
-                        </div>
+                            {yes ? <span className="amt-pos">+10</span> : no ? <span className="amt-neg">0</span> : <span style={{ color: 'var(--ink-3)', fontSize: 12, fontWeight: 600 }}>Chờ</span>}
+                        </Link>
                     )
                 })}
             </div>
@@ -262,11 +284,13 @@ export default function AttendancePage() {
 
             {/* Desktop layout — matches mockup D.attend, with "Buổi đang mở" and "Lịch sử các buổi tập" aligned on the same row */}
             <Viewport only="desktop">
+                <div style={{ marginBottom: 20 }}>{tilesEl}</div>
                 <div className="dgrid">
-                    {pillsEl}
-                    {tilesEl}
-                    {sessionsListEl}
-                    {checkinEl}
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                        {pillsEl}
+                        {sessionsListEl}
+                    </div>
+                    <div>{checkinEl}</div>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 20, marginTop: 20 }}>
                     {recentRecordsEl}
@@ -275,22 +299,9 @@ export default function AttendancePage() {
             </Viewport>
 
             {/* Session Form Modal */}
-            {showForm && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }}
-                    onClick={() => setShowForm(false)}>
-                    <div style={{ background: '#F4F7FB', border: `1px solid var(--line)`, borderRadius: '24px 24px 0 0', padding: '24px', width: '100%', maxWidth: '600px', margin: '0 auto', maxHeight: '90vh', overflowY: 'auto' }}
-                        onClick={e => e.stopPropagation()}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-                            <div>
-                                <div className="eyebrow">Điểm danh</div>
-                                <h2 className="sec-title" style={{ fontSize: 22, marginTop: 2 }}>Tạo lịch điểm danh</h2>
-                            </div>
-                            <button onClick={() => setShowForm(false)} style={{ background: '#FFFFFF', border: `1px solid var(--line)`, color: 'var(--ink-2)', borderRadius: '10px', padding: '6px 12px', cursor: 'pointer', fontSize: '18px', lineHeight: 1 }}>✕</button>
-                        </div>
-                        <SessionForm onSubmit={handleCreate} isLoading={isCreating} onCancel={() => setShowForm(false)} />
-                    </div>
-                </div>
-            )}
+            <Modal open={showForm} onClose={() => setShowForm(false)} title="Tạo lịch điểm danh" eyebrow="Điểm danh" variant="sheet" busy={isCreating}>
+                <SessionForm onSubmit={handleCreate} isLoading={isCreating} onCancel={() => setShowForm(false)} />
+            </Modal>
         </div>
     )
 }

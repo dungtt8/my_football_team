@@ -61,7 +61,7 @@ function JoinTeamFormContent() {
 
       setAuthData(data.token, user, data.team, data.role)
       toast(`Đã tham gia đội "${data.team.name}" 🎉`, 'success')
-      router.push('/app/attendance')
+      router.push('/app/home')
     } catch (e: any) {
       setError(e?.message || 'Lỗi tham gia đội')
     } finally {
@@ -85,8 +85,12 @@ function JoinTeamFormContent() {
 
             <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
               <div>
-                <label style={{ fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Mã mời</label>
+                <label htmlFor="invite-code" style={{ fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Mã mời</label>
                 <input
+                  id="invite-code"
+                  name="invite_code"
+                  autoComplete="off"
+                  autoCapitalize="characters"
                   value={code}
                   onChange={e => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 7))}
                   placeholder="VD: ABC1234"
@@ -100,7 +104,7 @@ function JoinTeamFormContent() {
                 />
               </div>
 
-              {error && <p style={{ color: '#F04438', fontSize: '13px', margin: 0 }}>{error}</p>}
+              {error && <p role="alert" style={{ color: '#D92D20', fontSize: '13px', margin: 0 }}>{error}</p>}
 
               <button type="submit" disabled={loading} style={{
                 padding: '16px', borderRadius: '14px', border: 'none', cursor: 'pointer',
@@ -123,7 +127,7 @@ export default function JoinTeamPage() {
   return (
     <Suspense fallback={
       <div style={{ minHeight: '100dvh', background: '#FFFFFF', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-        <div style={{ width: '24px', height: '24px', border: '2px solid #D5DCE6', borderTop: '2px solid white', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
+        <div style={{ width: '24px', height: '24px', border: '2px solid #D5DCE6', borderTop: '2px solid var(--brand-600)', borderRadius: '50%', animation: 'spin 0.8s linear infinite' }} />
       </div>
     }>
       <JoinTeamFormContent />

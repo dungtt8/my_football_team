@@ -20,7 +20,19 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     teamLogo,
 }) => {
     const [isMenuOpen, setIsMenuOpen] = useState(false)
-    const [isSidebarOpen, setIsSidebarOpen] = useState(false) // Default closed on mobile
+    const [isSidebarOpen, setIsSidebarOpen] = useState(false)
+    const toggleSidebar = () => {
+        setIsSidebarOpen(prev => {
+            try { localStorage.setItem('sidebar_open', prev ? '0' : '1') } catch { }
+            return !prev
+        })
+    }
+    // Default open on >=1024px unless the user chose otherwise last time
+    React.useEffect(() => {
+        let saved: string | null = null
+        try { saved = localStorage.getItem('sidebar_open') } catch { }
+        setIsSidebarOpen(saved ? saved === '1' : window.innerWidth >= 1024)
+    }, [])
     // Lazy-initialize from window.innerWidth on the client to avoid an initial
     // layout flash (server always renders `false`, then client would otherwise
     // flip to `true` a tick later on desktop). `typeof window` guard keeps this
@@ -78,7 +90,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
     return (
         <div className="flex h-screen overflow-hidden" style={{ background: 'transparent' }}>
             {/* Desktop Sidebar */}
-            <Sidebar isOpen={isSidebarOpen} onToggle={() => setIsSidebarOpen(!isSidebarOpen)} />
+            <Sidebar isOpen={isSidebarOpen} onToggle={toggleSidebar} />
 
             {/* Main content area */}
             <div className="flex flex-col flex-1 min-w-0">
@@ -89,7 +101,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({
                         teamLogo={teamLogo}
                         onMenuClick={() => setIsMenuOpen(true)}
                         isSidebarOpen={isSidebarOpen}
-                        onSidebarToggle={() => setIsSidebarOpen(!isSidebarOpen)}
+                        onSidebarToggle={toggleSidebar}
                         isDesktop={isDesktop}
                     />
 

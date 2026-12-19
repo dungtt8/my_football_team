@@ -2,12 +2,12 @@
 	"name": "My Football Team Manager",
 	"short_name": "Team Manager",
 	"description": "Manage team finances, campaigns, attendance and gamification",
-	"start_url": "/app/finance",
+	"start_url": "/app/home",
 	"scope": "/",
 	"display": "standalone",
 	"orientation": "portrait-primary",
-	"theme_color": "#3D5A50",
-	"background_color": "#FFFCF9",
+	"theme_color": "#12B76A",
+	"background_color": "#F4F7FB",
 	"icons": [
 		{
 			"src": "/icons/icon-192.png",
@@ -39,7 +39,7 @@
 			"name": "Check In",
 			"short_name": "Check In",
 			"description": "Quick check-in for today's session",
-			"url": "/app/attendance?action=checkin",
+			"url": "/app/attendance",
 			"icons": [
 				{
 					"src": "/shortcuts/checkin-192.png",
@@ -52,7 +52,7 @@
 			"name": "Submit Expense",
 			"short_name": "Expense",
 			"description": "Submit a new expense to finance",
-			"url": "/app/finance?action=submit",
+			"url": "/app/finance",
 			"icons": [
 				{
 					"src": "/shortcuts/expense-192.png",
@@ -65,7 +65,7 @@
 			"name": "View Leaderboard",
 			"short_name": "Leaderboard",
 			"description": "Check team leaderboard",
-			"url": "/app/attendance?action=leaderboard",
+			"url": "/app/attendance/leaderboard",
 			"icons": [
 				{
 					"src": "/shortcuts/leaderboard-192.png",
@@ -78,7 +78,7 @@
 			"name": "New Campaign",
 			"short_name": "Campaign",
 			"description": "Create a new campaign",
-			"url": "/app/campaigns?action=create",
+			"url": "/app/campaigns",
 			"icons": [
 				{
 					"src": "/shortcuts/campaign-192.png",

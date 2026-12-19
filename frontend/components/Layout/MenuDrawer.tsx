@@ -8,6 +8,7 @@ import {
   Megaphone,
   Users,
   Gear,
+  ShieldCheck,
   SignOut,
   X,
 } from 'phosphor-react'
@@ -39,6 +40,10 @@ const MENU_ITEMS: MenuItem[] = [
   { id: 'team', label: 'Đội bóng', path: '/app/team', icon: <Users size={22} weight="bold" /> },
 ]
 
+const ADMIN_ITEM: MenuItem = { id: 'admin', label: 'Duyệt & quản lý', path: '/app/admin', icon: <ShieldCheck size={22} weight="bold" /> }
+
+const ROLE_LABELS: Record<string, string> = { owner: 'Chủ đội', manager: 'Quản lý', co_manager: 'Phó quản lý', member: 'Thành viên' }
+
 const FOOTER_ITEMS: MenuItem[] = [
   { id: 'settings', label: 'Cài đặt', path: '/app/menu', icon: <Gear size={22} weight="bold" /> },
 ]
@@ -52,6 +57,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
 }) => {
   const panelRef = useRef<HTMLDivElement>(null)
   useDialog(isOpen, onClose, panelRef)
+  const isManager = ['owner', 'manager', 'co_manager'].includes(user?.role || '')
+  const items = isManager ? [...MENU_ITEMS, ADMIN_ITEM] : MENU_ITEMS
 
   const handleNavigate = (path: string) => {
     onNavigate?.(path)
@@ -119,7 +126,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                   {user?.name || 'Thành viên'}
                 </p>
                 <p style={{ margin: 0, fontSize: '12px', color: 'var(--ink-3)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                  {user?.role || user?.email}
+                  {(user?.role && ROLE_LABELS[user.role]) || user?.email}
                 </p>
               </div>
             </div>
@@ -137,7 +144,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
         {/* Scrollable Menu Content */}
         <div className="flex-1 overflow-y-auto">
           <nav className="px-3 py-4 space-y-1">
-            {MENU_ITEMS.map((item) => (
+            {items.map((item) => (
               <button
                 key={item.id}
                 onClick={() => handleNavigate(item.path)}

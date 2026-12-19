@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Eye, EyeSlash } from 'phosphor-react'
 import { useAuth } from '@/hooks/useAuth'
 
 function LoginFormContent() {
@@ -13,6 +14,7 @@ function LoginFormContent() {
     const [password, setPassword] = useState('')
     const [isPhoneLoading, setIsPhoneLoading] = useState(false)
     const [error, setError] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
     const [focusedField, setFocusedField] = useState<string | null>(null)
     // Set once handlePhoneLogin takes over navigation, so the auto-redirect
     // effect below doesn't also fire when isAuthenticated flips true — otherwise
@@ -39,10 +41,6 @@ function LoginFormContent() {
             if (!phone || !password) {
                 throw new Error('Vui lòng nhập đầy đủ thông tin')
             }
-            if (password.length < 8) {
-                throw new Error('Mật khẩu phải có ít nhất 8 ký tự')
-            }
-
 
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001/api'
             const response = await fetch(`${apiUrl}/auth/phone/login`, {
@@ -92,7 +90,7 @@ function LoginFormContent() {
                 router.push(targetUrl)
             } catch (redirectErr) {
                 console.error('[Login] Redirect error:', redirectErr)
-                setError('Redirect failed, please try again')
+                setError('Chuyển trang thất bại, vui lòng thử lại')
                 setIsPhoneLoading(false)
             }
         } catch (err) {
@@ -156,6 +154,7 @@ function LoginFormContent() {
                 {/* Error */}
                 {error && (
                     <div
+                        role="alert"
                         className="flex items-center text-sm"
                         style={{ gap: '10px', padding: '12px 16px', borderRadius: '16px', marginBottom: '24px', background: 'var(--danger-050)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.15)' }}
                     >
@@ -171,7 +170,7 @@ function LoginFormContent() {
                 <form onSubmit={handlePhoneLogin} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     {/* Phone */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
+                        <label htmlFor="login-phone" className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
                             Số điện thoại
                         </label>
                         <div
@@ -183,17 +182,21 @@ function LoginFormContent() {
                             }}
                         >
                             <div className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-medium select-none" style={{ color: 'var(--ink-3)' }}>
-                                🇻🇳
+                                +84
                             </div>
                             <input
+                                id="login-phone"
+                                name="phone"
                                 type="tel"
+                                autoComplete="tel"
+                                inputMode="tel"
                                 placeholder="0901 234 567"
                                 value={phone}
                                 onChange={(e) => setPhone(e.target.value)}
                                 onFocus={() => setFocusedField('phone')}
                                 onBlur={() => setFocusedField(null)}
                                 className="w-full bg-transparent focus:outline-none text-base"
-                                style={{ color: 'var(--ink)', padding: '14px 18px 14px 40px' }}
+                                style={{ color: 'var(--ink)', padding: '14px 18px 14px 52px' }}
                                 required
                             />
                         </div>
@@ -201,7 +204,7 @@ function LoginFormContent() {
 
                     {/* Password */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
+                        <label htmlFor="login-password" className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
                             Mật khẩu
                         </label>
                         <div
@@ -213,17 +216,28 @@ function LoginFormContent() {
                             }}
                         >
                             <input
-                                type="password"
-                                placeholder="Tối thiểu 8 ký tự"
+                                id="login-password"
+                                name="password"
+                                type={showPassword ? 'text' : 'password'}
+                                autoComplete="current-password"
+                                placeholder="Nhập mật khẩu"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 onFocus={() => setFocusedField('password')}
                                 onBlur={() => setFocusedField(null)}
                                 className="w-full bg-transparent focus:outline-none text-base"
-                                style={{ color: 'var(--ink)', padding: '14px 18px' }}
-                                minLength={8}
+                                style={{ color: 'var(--ink)', padding: '14px 48px 14px 18px' }}
                                 required
                             />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(v => !v)}
+                                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center"
+                                style={{ width: '32px', height: '32px', color: 'var(--ink-3)', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                            >
+                                {showPassword ? <EyeSlash size={20} /> : <Eye size={20} />}
+                            </button>
                         </div>
                     </div>
 

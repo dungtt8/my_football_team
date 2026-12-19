@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { House, CheckSquare, Trophy, CreditCard, CurrencyDollar, User, Users, Wrench, SignOut, CaretLeft, CaretRight } from 'phosphor-react'
+import { House, CheckSquare, Trophy, CreditCard, CurrencyDollar, User, Users, Wrench, SignOut } from 'phosphor-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useCampaign } from '@/hooks/useCampaign'
 import { useFinance } from '@/hooks/useFinance'
@@ -37,7 +37,7 @@ const MANAGE_ITEMS: NavItem[] = [
 export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => {
     const pathname = usePathname()
     const router = useRouter()
-    const { user, role, logout } = useAuth()
+    const { user, role, logout, team } = useAuth()
     const isManager = role === 'manager' || role === 'co_manager' || role === 'owner'
     const { listCampaigns } = useCampaign()
     const { getPendingApprovals } = useFinance()
@@ -84,6 +84,37 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
         router.push('/login')
     }
 
+    const renderLink = (item: NavItem) => {
+        const active = isActive(item)
+        return (
+            <Link
+                key={item.id}
+                href={item.path}
+                className="flex items-center gap-3 px-3 py-3 rounded-xl transition-all"
+                style={{
+                    background: active ? 'var(--brand-gradient)' : 'transparent',
+                    color: active ? '#fff' : 'rgba(255,255,255,0.68)',
+                    fontWeight: active ? 700 : 600,
+                    boxShadow: active ? 'var(--shadow-brand)' : 'none',
+                    padding: 10,
+                }}
+                onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}
+                onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent' }}
+            >
+                {item.icon(active)}
+                <span style={{ fontSize: '14px' }}>{item.label}</span>
+                {item.countKey && counts[item.countKey] > 0 && (
+                    <span style={{
+                        marginLeft: 'auto', background: 'var(--accent)', color: '#fff',
+                        fontSize: '12px', fontWeight: 800, padding: '2px 7px', borderRadius: '99px',
+                    }}>
+                        {counts[item.countKey]}
+                    </span>
+                )}
+            </Link>
+        )
+    }
+
     return (
         <aside
             className="hidden md:flex flex-col fixed left-0 top-0 h-screen w-64 z-50 transition-all duration-300"
@@ -110,28 +141,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                 </div>
                 <div style={{ lineHeight: 1.25 }}>
                     <div style={{ fontFamily: 'var(--font-head)', fontWeight: 700, fontSize: '15px', color: '#fff' }}>
-                        {(user as any)?.teamName || 'My Football Team'}
+                        {team?.name || 'My Football Team'}
                     </div>
                     <div style={{ fontSize: '12px', color: 'rgba(255,255,255,0.5)' }}>Quản lý đội bóng</div>
                 </div>
             </div>
-
-            {/* Toggle Button */}
-            {onToggle && (
-                <button
-                    onClick={onToggle}
-                    className="absolute -right-11 top-4 md:flex hidden items-center justify-center w-9 h-9 rounded-r-xl transition-all z-40"
-                    style={{
-                        background: '#0C1220',
-                        border: '1px solid rgba(255,255,255,0.08)',
-                        borderLeft: 'none',
-                        color: 'var(--brand)',
-                    }}
-                    title={isOpen ? 'Thu gọn' : 'Mở rộng'}
-                >
-                    {isOpen ? <CaretLeft size={16} weight="bold" /> : <CaretRight size={16} weight="bold" />}
-                </button>
-            )}
 
             {/* Navigation Items */}
             <nav className="flex-1 px-3 overflow-y-auto">
@@ -139,36 +153,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                     Cầu thủ
                 </div>
                 <div className="space-y-1">
-                    {NAV_ITEMS.map((item) => {
-                        const active = isActive(item)
-                        return (
-                            <Link
-                                key={item.id}
-                                href={item.path}
-                                className="flex items-center gap-3 px-3 py-3 rounded-xl transition-all"
-                                style={{
-                                    background: active ? 'var(--brand-gradient)' : 'transparent',
-                                    color: active ? '#fff' : 'rgba(255,255,255,0.68)',
-                                    fontWeight: active ? 700 : 600,
-                                    boxShadow: active ? 'var(--shadow-brand)' : 'none',
-                                    padding: 10,
-                                }}
-                                onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}
-                                onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent' }}
-                            >
-                                {item.icon(active)}
-                                <span style={{ fontSize: '14px' }}>{item.label}</span>
-                                {item.countKey && counts[item.countKey] > 0 && (
-                                    <span style={{
-                                        marginLeft: 'auto', background: 'var(--accent)', color: '#fff',
-                                        fontSize: '12px', fontWeight: 800, padding: '2px 7px', borderRadius: '99px',
-                                    }}>
-                                        {counts[item.countKey]}
-                                    </span>
-                                )}
-                            </Link>
-                        )
-                    })}
+                    {NAV_ITEMS.map(renderLink)}
                 </div>
 
                 {isManager && (
@@ -177,36 +162,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                             Ban quản lý
                         </div>
                         <div className="space-y-1">
-                            {MANAGE_ITEMS.map((item) => {
-                                const active = isActive(item)
-                                return (
-                                    <Link
-                                        key={item.id}
-                                        href={item.path}
-                                        className="flex items-center gap-3 px-3 py-3 rounded-xl transition-all"
-                                        style={{
-                                            background: active ? 'var(--brand-gradient)' : 'transparent',
-                                            color: active ? '#fff' : 'rgba(255,255,255,0.68)',
-                                            fontWeight: active ? 700 : 600,
-                                            boxShadow: active ? 'var(--shadow-brand)' : 'none',
-                                            padding: 10,
-                                        }}
-                                        onMouseEnter={(e) => { if (!active) e.currentTarget.style.background = 'rgba(255,255,255,0.06)' }}
-                                        onMouseLeave={(e) => { if (!active) e.currentTarget.style.background = 'transparent' }}
-                                    >
-                                        {item.icon(active)}
-                                        <span style={{ fontSize: '14px' }}>{item.label}</span>
-                                        {item.countKey && counts[item.countKey] > 0 && (
-                                            <span style={{
-                                                marginLeft: 'auto', background: 'var(--accent)', color: '#fff',
-                                                fontSize: '12px', fontWeight: 800, padding: '2px 7px', borderRadius: '99px',
-                                            }}>
-                                                {counts[item.countKey]}
-                                            </span>
-                                        )}
-                                    </Link>
-                                )
-                            })}
+                            {MANAGE_ITEMS.map(renderLink)}
                         </div>
                     </>
                 )}

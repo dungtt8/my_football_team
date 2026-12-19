@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useAttendance, LeaderboardEntry } from '@/hooks/useAttendance'
 import { useToast } from '@/hooks/useToast'
-import { CaretLeft, CaretRight } from 'phosphor-react'
+import { CaretLeft, CaretRight, Medal } from 'phosphor-react'
 import { Viewport } from '@/components/Common/Viewport'
 
 const AVATAR_GRADS = [
@@ -22,12 +22,22 @@ const POD_GRAD: Record<number, string> = {
     3: 'linear-gradient(135deg,#F0B08A,#C97B4A)',
 }
 
-const getMedal = (rank: number) => (rank === 1 ? '🥇' : rank === 2 ? '🥈' : rank === 3 ? '🥉' : '')
+const MEDAL_COLOR: Record<number, string> = { 1: '#F5A623', 2: '#94A3B8', 3: '#C97B4A' }
+const getMedal = (rank: number, size = 16) => rank >= 1 && rank <= 3 ? <Medal size={size} weight="fill" color={MEDAL_COLOR[rank]} style={{ flexShrink: 0 }} /> : null
+
+// Stable avatar colour per user, independent of list position
+const avatarGrad = (id: string) => {
+    let h = 0
+    for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) >>> 0
+    return AVATAR_GRADS[h % AVATAR_GRADS.length]
+}
 
 const getName = (e?: LeaderboardEntry) => e?.full_name || e?.userName || 'Thành viên'
 
 const getInitials = (name: string) =>
     name.trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase()
+
+const getId = (e?: LeaderboardEntry) => e?.user_id || e?.userId || ''
 
 const getPoints = (e?: LeaderboardEntry) => e?.total_points ?? e?.points ?? 0
 
@@ -115,19 +125,21 @@ export default function LeaderboardPage() {
         return (
             <div key={entry.user_id || entry.userId || i} className={`lb-row${me ? ' me' : ''}`}>
                 <div className={`rank${rank <= 3 ? ' top' : ''}`}>{rank}</div>
-                <div className="avatar" style={{ width: 38, height: 38, borderRadius: 11, background: AVATAR_GRADS[i % AVATAR_GRADS.length] }}>
+                <div className="avatar" style={{ width: 38, height: 38, borderRadius: 11, background: avatarGrad(getId(entry) || name) }}>
                     {getInitials(name)}
                 </div>
                 <div className="rc" style={{ flex: 1 }}>
-                    <b style={{ fontSize: 14 }}>
-                        {rank <= 3 ? `${getMedal(rank)} ` : ''}{name}
-                        {me && <span className="chip soft" style={{ padding: '2px 8px', marginLeft: 4 }}>Bạn</span>}
+                    <b style={{ fontSize: 14, display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
+                        {getMedal(rank)}
+                        <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{name}</span>
+                        {me && <span className="chip soft" style={{ padding: '2px 8px', marginLeft: 4, flexShrink: 0 }}>Bạn</span>}
                     </b>
-                    <small>
-                        {entry.streak ? `chuỗi ${entry.streak}` : `${getPoints(entry)} điểm`}
-                    </small>
+                    {entry.streak ? <small>chuỗi {entry.streak}</small> : null}
                 </div>
-                <b className="amt-pos">{getPoints(entry)}</b>
+                <div style={{ textAlign: 'right', flexShrink: 0 }}>
+                    <b className="amt-pos">{getPoints(entry)}</b>
+                    <small style={{ display: 'block', color: 'var(--ink-3)', fontSize: 12 }}>điểm</small>
+                </div>
             </div>
         )
     })
@@ -136,17 +148,12 @@ export default function LeaderboardPage() {
 
     const pillsAndNavEl = (
         <>
-            <div className="pills">
-                <div className="pill on">Tháng này</div>
-                <div className="pill">Mùa giải</div>
-                <div className="pill">Mọi lúc</div>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14, marginTop: 14 }}>
-                <button onClick={goToPreviousMonth} style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--ink-3)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+                <button onClick={goToPreviousMonth} aria-label="Tháng trước" style={{ background: 'transparent', border: 'none', cursor: 'pointer', display: 'flex', color: 'var(--ink-3)' }}>
                     <CaretLeft size={18} weight="bold" />
                 </button>
                 <span style={{ fontSize: 14, fontWeight: 600, minWidth: 150, textAlign: 'center' }}>{formatMonthDisplay(currentMonth)}</span>
-                <button onClick={goToNextMonth} disabled={!canGoNext()} style={{ background: 'transparent', border: 'none', cursor: canGoNext() ? 'pointer' : 'not-allowed', display: 'flex', color: 'var(--ink-3)', opacity: canGoNext() ? 1 : 0.4 }}>
+                <button onClick={goToNextMonth} disabled={!canGoNext()} aria-label="Tháng sau" style={{ background: 'transparent', border: 'none', cursor: canGoNext() ? 'pointer' : 'not-allowed', display: 'flex', color: 'var(--ink-3)', opacity: canGoNext() ? 1 : 0.4 }}>
                     <CaretRight size={18} weight="bold" />
                 </button>
             </div>
@@ -162,11 +169,11 @@ export default function LeaderboardPage() {
                     { e: top3[2], rank: 3, cls: 'p3' },
                 ].map(({ e, rank, cls }) => (
                     <div key={rank} className={`pod ${cls}`}>
-                        <div className="pa">{getInitials(getName(e))}</div>
+                        <div className="pa" style={{ fontSize: rank === 1 ? 20 : 17 }}>{getInitials(getName(e))}</div>
                         <div className="stand">
-                            <span className="medal">{getMedal(rank)}</span>
-                            <b>{getName(e)}</b>
-                            <small>{getPoints(e)} đ</small>
+                            <span className="medal" style={{ display: 'flex', justifyContent: 'center' }}>{getMedal(rank, 24)}</span>
+                            <b style={{ maxWidth: 96, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }} title={getName(e)}>{getName(e)}</b>
+                            <small>{getPoints(e)} điểm</small>
                         </div>
                     </div>
                 ))}
@@ -178,8 +185,8 @@ export default function LeaderboardPage() {
         <div className="empty">Đang tải bảng xếp hạng...</div>
     ) : entries.length === 0 ? (
         <div className="empty">Chưa có dữ liệu cho kỳ này</div>
-    ) : (
-        <div className="card">{renderRows(rest.length > 0 ? rest : entries)}</div>
+    ) : top3.length >= 3 && rest.length === 0 ? null : (
+        <div className="card">{renderRows(top3.length >= 3 ? rest : entries)}</div>
     )
 
     const fullListRowsEl = isLoading ? (
@@ -196,7 +203,7 @@ export default function LeaderboardPage() {
             <div style={{ flex: 1 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <b style={{ fontFamily: 'var(--font-head)' }}>Cấp độ {level}</b>
-                    <small style={{ color: 'var(--ink-3)' }}>{mePoints} / {level * 200}</small>
+                    <small style={{ color: 'var(--ink-3)' }}>{intoLevel} / 200</small>
                 </div>
                 <div className="bar"><i style={{ width: `${pct}%` }} /></div>
                 <small style={{ color: 'var(--ink-3)', marginTop: 8, display: 'block' }}>
@@ -217,7 +224,7 @@ export default function LeaderboardPage() {
 
             {/* Desktop header — matches mockup D.rank .page-h */}
             <Viewport only="desktop" className="page-h">
-                <h1>Bảng xếp hạng 🏆</h1>
+                <h1>Bảng xếp hạng</h1>
                 <p>Cầu thủ chuyên cần nhất mùa giải.</p>
             </Viewport>
 

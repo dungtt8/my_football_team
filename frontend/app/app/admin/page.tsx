@@ -7,6 +7,9 @@ import { useFinance, Approval } from '@/hooks/useFinance'
 import { useTeam } from '@/hooks/useTeam'
 import { useCampaign, Campaign, CampaignAssignment } from '@/hooks/useCampaign'
 import { useToast } from '@/hooks/useToast'
+import { Modal } from '@/components/Common/Modal'
+import { formatMoney } from '@/components/Finance/formatMoney'
+import { Lock, CheckCircle, CaretRight } from 'phosphor-react'
 
 const GRADS = [
     'linear-gradient(135deg,#7A5AF8,#2E7CF6)',
@@ -28,13 +31,8 @@ const initials = (name?: string) =>
 const fmtCompact = (n?: number) => {
     const v = n || 0
     if (v >= 1_000_000) return `${(v / 1_000_000).toFixed(1).replace(/\.0$/, '')}tr`
-    return `${v.toLocaleString('vi-VN')}đ`
+    return formatMoney(v)
 }
-
-const fmtMoney = (n?: number) => `${(n || 0).toLocaleString('vi-VN')}đ`
-
-const fmtDate = (d?: string) =>
-    d ? new Date(d).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : ''
 
 const MANAGER_ROLES = ['owner', 'co_manager', 'manager']
 
@@ -42,16 +40,16 @@ export default function AdminPage() {
     const router = useRouter()
     const { role, isLoading: authLoading } = useAuth()
     const { toast } = useToast()
-    const { getPendingApprovals, approveTransaction, rejectTransaction, getFinanceBalance } = useFinance()
+    const { getPendingApprovals, getFinanceBalance } = useFinance()
     const { listMembers } = useTeam()
     const { listCampaigns, coManagerApprove, coManagerReject, coManagerExempt } = useCampaign()
 
     const [pending, setPending] = useState<Approval[]>([])
     const [memberCount, setMemberCount] = useState(0)
     const [balance, setBalance] = useState(0)
-    const [busy, setBusy] = useState<string | null>(null)
-    const [rejectingId, setRejectingId] = useState<string | null>(null)
-    const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({})
+    const [loaded, setLoaded] = useState(false)
+    // Confirmation step for destructive actions (reject / exempt)
+    const [confirm, setConfirm] = useState<{ kind: 'exempt' | 'reject'; campaignId: string; userId: string; key: string; name: string } | null>(null)
 
     // Members who confirmed a campaign payment and are waiting for a
     // co-manager/owner to approve it (campaign_assignments.status = 'pending_approval').
@@ -88,6 +86,7 @@ export default function AdminPage() {
             try { setMemberCount((await listMembers()).length) } catch { }
             try { setBalance((await getFinanceBalance())?.totalBalance || 0) } catch { }
             await loadCampaignPending()
+            setLoaded(true)
         }
         load()
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -104,7 +103,7 @@ export default function AdminPage() {
         try {
             await coManagerApprove(campaignId, userId, amount)
             setCampaignPending((prev) => prev.filter((p) => `${p.campaign.id}:${p.assignment.user_id}` !== key))
-            toast('✅ Đã duyệt khoản đóng quỹ', 'success')
+            toast('Đã duyệt khoản đóng quỹ', 'success')
         } catch (e: any) {
             toast(e?.message || 'Lỗi khi duyệt', 'error')
         } finally {
@@ -142,44 +141,11 @@ export default function AdminPage() {
         return (
             <div className="screen-body" style={{ maxWidth: 1100, margin: '0 auto', width: '100%' }}>
                 <div className="empty">
-                    <div className="e-ic">🔒</div>
+                    <div className="e-ic"><Lock size={28} weight="bold" /></div>
                     Không có quyền truy cập
                 </div>
             </div>
         )
-    }
-
-    const handleApprove = async (id: string) => {
-        setBusy(id)
-        try {
-            await approveTransaction(id)
-            setPending((prev) => prev.filter((p) => p.id !== id))
-            toast('✅ Đã duyệt khoản đóng quỹ', 'success')
-        } catch (e: any) {
-            toast(e?.message || 'Lỗi khi duyệt', 'error')
-        } finally {
-            setBusy(null)
-        }
-    }
-
-    const handleReject = async (id: string) => {
-        const reason = rejectReasons[id]?.trim()
-        if (!reason) return // reason is required
-        setBusy(id)
-        try {
-            await rejectTransaction(id, reason)
-            setPending((prev) => prev.filter((p) => p.id !== id))
-            setRejectingId((cur) => (cur === id ? null : cur))
-            setRejectReasons((prev) => {
-                const { [id]: _removed, ...rest } = prev
-                return rest
-            })
-            toast('Đã từ chối khoản đóng quỹ', 'success')
-        } catch (e: any) {
-            toast(e?.message || 'Lỗi khi từ chối', 'error')
-        } finally {
-            setBusy(null)
-        }
     }
 
     return (
@@ -206,88 +172,32 @@ export default function AdminPage() {
                 </div>
             </div>
 
-            {/* Pending approvals */}
-            <div>
-                <div className="sec-title" style={{ marginBottom: 12 }}>Chờ xác nhận đóng quỹ</div>
-                <div className="card">
-                    {pending.length === 0 ? (
-                        <div className="empty">
-                            <div className="e-ic">✅</div>
-                            Không có khoản nào chờ duyệt
-                        </div>
-                    ) : (
-                        pending.map((p, i) => (
-                            <div className="row" key={p.id} style={{ flexDirection: 'column', alignItems: 'stretch', gap: 10 }}>
-                                <div style={{ display: 'flex', alignItems: 'center', gap: 13 }}>
-                                    <div
-                                        className="avatar"
-                                        style={{ width: 42, height: 42, borderRadius: 13, background: GRADS[i % GRADS.length] }}
-                                    >
-                                        {initials(p.submitted_by_name)}
-                                    </div>
-                                    <div className="rc">
-                                        <b>{p.submitted_by_name || 'Thành viên'}</b>
-                                        <small>{p.description} · {fmtMoney(p.amount)} · {fmtDate(p.transaction_date || p.created_at)}</small>
-                                    </div>
-                                </div>
-
-                                {rejectingId === p.id && (
-                                    <textarea
-                                        value={rejectReasons[p.id] || ''}
-                                        onChange={(e) => setRejectReasons((prev) => ({ ...prev, [p.id]: e.target.value }))}
-                                        placeholder="Lý do từ chối (bắt buộc)..."
-                                        rows={2}
-                                        style={{
-                                            width: '100%', padding: '8px 10px', fontSize: 13,
-                                            border: '1.5px solid var(--line)', borderRadius: 10,
-                                            background: 'var(--surface-2)', color: 'var(--ink)', resize: 'none',
-                                        }}
-                                    />
-                                )}
-
-                                <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                                    <button
-                                        className="btn btn-primary btn-sm"
-                                        disabled={busy === p.id || rejectingId === p.id}
-                                        onClick={() => handleApprove(p.id)}
-                                    >
-                                        Duyệt
-                                    </button>
-                                    {rejectingId === p.id ? (
-                                        <button
-                                            className="btn btn-ghost btn-sm"
-                                            style={{ color: 'var(--danger)' }}
-                                            disabled={busy === p.id || !rejectReasons[p.id]?.trim()}
-                                            onClick={() => handleReject(p.id)}
-                                        >
-                                            Xác nhận từ chối
-                                        </button>
-                                    ) : (
-                                        <button
-                                            className="btn btn-ghost btn-sm"
-                                            style={{ color: 'var(--danger)' }}
-                                            disabled={busy === p.id}
-                                            onClick={() => setRejectingId(p.id)}
-                                        >
-                                            Từ chối
-                                        </button>
-                                    )}
-                                </div>
-                            </div>
-                        ))
-                    )}
+            {/* Expense reports are approved on the Finance page only (single place) */}
+            <button className="card pad" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, width: '100%', textAlign: 'left', cursor: 'pointer' }}
+                onClick={() => router.push('/app/finance')}>
+                <div>
+                    <b style={{ fontSize: 15 }}>Khoản chi chờ duyệt</b>
+                    <div style={{ fontSize: 13, color: 'var(--ink-3)', marginTop: 2 }}>
+                        {loaded ? (pending.length > 0 ? `${pending.length} báo cáo chi tiêu đang chờ - duyệt ở trang Tài chính` : 'Không có báo cáo chi tiêu nào chờ duyệt') : 'Đang tải...'}
+                    </div>
                 </div>
-            </div>
+                <CaretRight size={18} weight="bold" />
+            </button>
 
             {/* Campaign payment confirmations awaiting approval — separate from the
                 manual fund_transactions queue above, since a member confirming a
                 campaign payment only updates campaign_assignments, not fund_transactions. */}
             <div>
-                <div className="sec-title" style={{ marginBottom: 12 }}>Chờ duyệt đóng quỹ (chiến dịch)</div>
+                <div className="sec-title" style={{ marginBottom: 12 }}>Khoản đóng quỹ chờ duyệt</div>
                 <div className="card">
-                    {campaignPending.length === 0 ? (
+                    {!loaded ? (
+                        <div style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+                            <div className="skeleton" style={{ height: 56 }} />
+                            <div className="skeleton" style={{ height: 56 }} />
+                        </div>
+                    ) : campaignPending.length === 0 ? (
                         <div className="empty">
-                            <div className="e-ic">✅</div>
+                            <div className="e-ic"><CheckCircle size={28} weight="bold" /></div>
                             Không có khoản nào chờ duyệt
                         </div>
                     ) : (
@@ -305,51 +215,44 @@ export default function AdminPage() {
                                         </div>
                                         <div className="rc">
                                             <b>{memberName}</b>
+                                            <small>{campaign.name}</small>
                                             <small>
-                                                {campaign.name}
-                                                {assignment.bill_image_url && (
+                                                {assignment.bill_image_url ? (
                                                     <>
-                                                        {' · '}
                                                         <a href={assignment.bill_image_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--brand-600)', fontWeight: 600 }}>
                                                             Xem hoá đơn
                                                         </a>
                                                     </>
-                                                )}
+                                                ) : 'Chưa có hoá đơn'}
                                             </small>
                                         </div>
                                     </div>
-                                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' }}>
+                                    <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13, fontWeight: 600, color: 'var(--ink-3)' }}>
+                                        Số tiền duyệt
                                         <input
                                             type="number"
                                             min="0"
+                                            inputMode="numeric"
                                             value={getApproveAmount(key, campaign.amount_per_member)}
                                             onChange={(e) => setApproveAmounts((prev) => ({ ...prev, [key]: e.target.value }))}
-                                            title="Số tiền duyệt cho thành viên này"
                                             style={{
-                                                width: 88, padding: '7px 8px', fontSize: 13, fontWeight: 600,
+                                                flex: 1, minWidth: 0, padding: '8px 10px', fontSize: 14, fontWeight: 600, textAlign: 'right',
                                                 border: '1.5px solid var(--line)', borderRadius: 10, background: 'var(--surface-2)', color: 'var(--ink)',
                                             }}
                                         />
-                                        <button
-                                            className="btn btn-primary btn-sm"
-                                            disabled={isBusy}
-                                            onClick={() => handleCampaignApprove(campaign.id, assignment.user_id, key, campaign.amount_per_member)}
-                                        >
+                                        <span>đ</span>
+                                    </label>
+                                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+                                        <button className="btn btn-primary btn-sm" style={{ padding: '10px 6px' }} disabled={isBusy}
+                                            onClick={() => handleCampaignApprove(campaign.id, assignment.user_id, key, campaign.amount_per_member)}>
                                             Duyệt
                                         </button>
-                                        <button
-                                            className="btn btn-ghost btn-sm"
-                                            disabled={isBusy}
-                                            onClick={() => handleCampaignExempt(campaign.id, assignment.user_id, key)}
-                                        >
+                                        <button className="btn btn-ghost btn-sm" style={{ padding: '10px 6px' }} disabled={isBusy}
+                                            onClick={() => setConfirm({ kind: 'exempt', campaignId: campaign.id, userId: assignment.user_id, key, name: memberName })}>
                                             Miễn
                                         </button>
-                                        <button
-                                            className="btn btn-ghost btn-sm"
-                                            style={{ color: 'var(--danger)' }}
-                                            disabled={isBusy}
-                                            onClick={() => handleCampaignReject(campaign.id, assignment.user_id, key)}
-                                        >
+                                        <button className="btn btn-ghost btn-sm" style={{ padding: '10px 6px', color: 'var(--danger)' }} disabled={isBusy}
+                                            onClick={() => setConfirm({ kind: 'reject', campaignId: campaign.id, userId: assignment.user_id, key, name: memberName })}>
                                             Từ chối
                                         </button>
                                     </div>
@@ -360,10 +263,30 @@ export default function AdminPage() {
                 </div>
             </div>
 
-            {/* Bottom action */}
-            <button className="btn btn-ghost btn-block" style={{ padding: 14 }} onClick={() => router.push('/app/finance')}>
-                + Tạo khoản thu / lịch mới
-            </button>
+            {/* Bottom actions */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
+                <button className="btn btn-ghost" style={{ padding: 14 }} onClick={() => router.push('/app/campaigns')}>+ Tạo khoản thu mới</button>
+                <button className="btn btn-ghost" style={{ padding: 14 }} onClick={() => router.push('/app/attendance')}>+ Tạo lịch mới</button>
+            </div>
+
+            {/* Confirm exempt / reject */}
+            <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.kind === 'reject' ? 'Từ chối khoản đóng?' : 'Miễn khoản này?'} busy={!!campaignBusy}>
+                <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 16 }}>
+                    {confirm?.kind === 'reject' ? `Từ chối khoản đóng của ${confirm?.name}.` : `${confirm?.name} sẽ được miễn đóng khoản này.`}
+                </p>
+                <div style={{ display: 'flex', gap: 10 }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} disabled={!!campaignBusy} onClick={() => setConfirm(null)}>Huỷ</button>
+                    <button className={confirm?.kind === 'reject' ? 'btn btn-danger' : 'btn btn-primary'} style={{ flex: 1 }} disabled={!!campaignBusy}
+                        onClick={async () => {
+                            const c = confirm!
+                            if (c.kind === 'reject') await handleCampaignReject(c.campaignId, c.userId, c.key)
+                            else await handleCampaignExempt(c.campaignId, c.userId, c.key)
+                            setConfirm(null)
+                        }}>
+                        {campaignBusy ? 'Đang xử lý...' : confirm?.kind === 'reject' ? 'Từ chối' : 'Miễn'}
+                    </button>
+                </div>
+            </Modal>
         </div>
     )
 }

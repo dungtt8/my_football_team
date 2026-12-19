@@ -115,7 +115,9 @@ export default function AttendanceHistoryPage() {
             r.response === 'yes' ? 'Tham gia' : r.response === 'no' ? 'Vắng' : 'Chưa phản hồi',
         ])
 
-        const csv = [headers, ...rows].map((r) => r.join(',')).join('\n')
+        // Quote every cell and double inner quotes so commas/quotes in locations don't break columns
+        const esc = (v: string) => `"${String(v).replace(/"/g, '""')}"`
+        const csv = [headers, ...rows].map((r) => r.map(esc).join(',')).join('\n')
         const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8' })
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
@@ -130,13 +132,10 @@ export default function AttendanceHistoryPage() {
             className="screen-body page-wrap"
         >
             {/* Header */}
-            <div>
-                <h1 style={{ margin: 0, fontSize: '22px', fontWeight: 700, color: G.t1 }}>
-                    Lịch sử điểm danh
-                </h1>
-                <p style={{ margin: '6px 0 0 0', fontSize: '13px', color: G.t2 }}>
-                    Xem và tải toàn bộ lịch sử điểm danh của bạn
-                </p>
+            <div className="page-h" style={{ marginBottom: 0 }}>
+                <div className="eyebrow">Điểm danh</div>
+                <h1>Lịch sử điểm danh</h1>
+                <p>Xem và tải toàn bộ lịch sử điểm danh của bạn</p>
             </div>
 
             {/* Stats Summary */}
@@ -284,19 +283,7 @@ export default function AttendanceHistoryPage() {
 
             {/* Export Button */}
             <div style={{ display: 'flex', justifyContent: 'center' }}>
-                <button
-                    onClick={exportToCSV}
-                    style={{
-                        padding: '12px 22px',
-                        background: G.blue,
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: '12px',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                    }}
-                >
+                <button className="btn btn-primary" onClick={exportToCSV}>
                     Tải về dạng CSV
                 </button>
             </div>

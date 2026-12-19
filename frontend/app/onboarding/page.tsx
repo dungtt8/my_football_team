@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { useRouter } from 'next/navigation'
+import { SoccerBall, LinkSimple } from 'phosphor-react'
 
 const G = {
   glass: '#FFFFFF', glassBorder: '#E7ECF3',
@@ -27,22 +28,14 @@ export default function OnboardingPage() {
 
         {/* Options */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-          <button onClick={() => router.push('/onboarding/create')} style={{
-            padding: '20px 24px', borderRadius: '18px', border: 'none', cursor: 'pointer',
-            background: 'var(--brand-gradient)',
-            color: '#FFFFFF', textAlign: 'left', boxShadow: '0 0 30px rgba(18,183,106,0.3)',
-          }}>
-            <p style={{ margin: '0 0 4px', fontSize: '17px', fontWeight: 700 }}>⚽ Tạo đội mới</p>
-            <p style={{ margin: 0, fontSize: '13px', opacity: 0.75 }}>Bạn sẽ là chủ đội và quản lý mọi thứ</p>
+          <button onClick={() => router.push('/onboarding/create')} className="btn btn-primary" style={{ padding: '20px 24px', borderRadius: '18px', textAlign: 'left', display: 'block', width: '100%' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '17px', fontWeight: 700, marginBottom: '4px' }}><SoccerBall size={20} weight="bold" /> Tạo đội mới</span>
+            <span style={{ display: 'block', fontSize: '13px', fontWeight: 500, opacity: 0.85 }}>Bạn sẽ là chủ đội và quản lý mọi thứ</span>
           </button>
 
-          <button onClick={() => router.push('/onboarding/join')} style={{
-            padding: '20px 24px', borderRadius: '18px', cursor: 'pointer',
-            background: G.glass, border: `1px solid ${G.glassBorder}`,
-            color: G.t1, textAlign: 'left', backdropFilter: 'blur(12px)',
-          }}>
-            <p style={{ margin: '0 0 4px', fontSize: '17px', fontWeight: 700 }}>🔗 Tham gia đội</p>
-            <p style={{ margin: 0, fontSize: '13px', color: G.t2 }}>Nhập mã mời từ chủ đội của bạn</p>
+          <button onClick={() => router.push('/onboarding/join')} className="btn btn-ghost" style={{ padding: '20px 24px', borderRadius: '18px', textAlign: 'left', display: 'block', width: '100%' }}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '17px', fontWeight: 700, marginBottom: '4px' }}><LinkSimple size={20} weight="bold" /> Tham gia đội</span>
+            <span style={{ display: 'block', fontSize: '13px', fontWeight: 500, color: G.t2 }}>Nhập mã mời từ chủ đội của bạn</span>
           </button>
         </div>
       </div>

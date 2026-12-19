@@ -3,6 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { Eye, EyeSlash } from 'phosphor-react'
 import { useAuth } from '@/hooks/useAuth'
 
 function RegisterFormContent() {
@@ -15,6 +16,7 @@ function RegisterFormContent() {
     const [password, setPassword] = useState('')
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [error, setError] = useState('')
+    const [showPassword, setShowPassword] = useState(false)
     const [focusedField, setFocusedField] = useState<string | null>(null)
 
     useEffect(() => {
@@ -117,6 +119,7 @@ function RegisterFormContent() {
                 {/* Error */}
                 {error && (
                     <div
+                        role="alert"
                         className="flex items-center text-sm"
                         style={{ gap: '10px', padding: '12px 16px', borderRadius: '16px', marginBottom: '24px', background: 'var(--danger-050)', color: 'var(--danger)', border: '1px solid rgba(240,68,56,0.15)' }}
                     >
@@ -132,7 +135,7 @@ function RegisterFormContent() {
                 <form onSubmit={handleRegister} style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                     {/* Name */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
+                        <label htmlFor="reg-name" className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
                             Họ và tên
                         </label>
                         <div
@@ -144,7 +147,10 @@ function RegisterFormContent() {
                             }}
                         >
                             <input
+                                id="reg-name"
+                                name="name"
                                 type="text"
+                                autoComplete="name"
                                 placeholder="Nguyễn Văn A"
                                 value={fullName}
                                 onChange={(e) => setFullName(e.target.value)}
@@ -159,7 +165,7 @@ function RegisterFormContent() {
 
                     {/* Phone */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
+                        <label htmlFor="reg-phone" className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
                             Số điện thoại
                         </label>
                         <div
@@ -171,17 +177,21 @@ function RegisterFormContent() {
                             }}
                         >
                             <div className="absolute left-4 top-1/2 -translate-y-1/2 text-xs font-medium select-none" style={{ color: 'var(--ink-3)' }}>
-                                🇻🇳
+                                +84
                             </div>
                             <input
+                                id="reg-phone"
+                                name="phone"
                                 type="tel"
+                                autoComplete="tel"
+                                inputMode="tel"
                                 placeholder="0901 234 567"
                                 value={phone}
                                 onChange={(e) => setPhone(e.target.value)}
                                 onFocus={() => setFocusedField('phone')}
                                 onBlur={() => setFocusedField(null)}
                                 className="w-full bg-transparent focus:outline-none text-base"
-                                style={{ color: 'var(--ink)', padding: '14px 18px 14px 40px' }}
+                                style={{ color: 'var(--ink)', padding: '14px 18px 14px 52px' }}
                                 required
                             />
                         </div>
@@ -189,7 +199,7 @@ function RegisterFormContent() {
 
                     {/* Birth date */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
+                        <label htmlFor="reg-birth" className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
                             Ngày tháng năm sinh
                         </label>
                         <div
@@ -201,7 +211,10 @@ function RegisterFormContent() {
                             }}
                         >
                             <input
+                                id="reg-birth"
+                                name="birth_date"
                                 type="date"
+                                autoComplete="bday"
                                 value={birthDate}
                                 max={new Date().toISOString().slice(0, 10)}
                                 onChange={(e) => setBirthDate(e.target.value)}
@@ -212,11 +225,14 @@ function RegisterFormContent() {
                                 required
                             />
                         </div>
+                        <p className="text-xs" style={{ color: 'var(--ink-3)', marginTop: '6px' }}>
+                            Dùng để hiển thị sinh nhật thành viên trong đội.
+                        </p>
                     </div>
 
                     {/* Password */}
                     <div>
-                        <label className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
+                        <label htmlFor="reg-password" className="block text-xs font-semibold uppercase tracking-[0.12em]" style={{ color: 'var(--ink-3)', marginBottom: '8px' }}>
                             Mật khẩu
                         </label>
                         <div
@@ -228,17 +244,29 @@ function RegisterFormContent() {
                             }}
                         >
                             <input
-                                type="password"
+                                id="reg-password"
+                                name="password"
+                                type={showPassword ? 'text' : 'password'}
+                                autoComplete="new-password"
                                 placeholder="Tối thiểu 8 ký tự"
                                 value={password}
                                 onChange={(e) => setPassword(e.target.value)}
                                 onFocus={() => setFocusedField('password')}
                                 onBlur={() => setFocusedField(null)}
                                 className="w-full bg-transparent focus:outline-none text-base"
-                                style={{ color: 'var(--ink)', padding: '14px 18px' }}
+                                style={{ color: 'var(--ink)', padding: '14px 48px 14px 18px' }}
                                 minLength={8}
                                 required
                             />
+                            <button
+                                type="button"
+                                onClick={() => setShowPassword(v => !v)}
+                                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                                className="absolute right-3 top-1/2 -translate-y-1/2 flex items-center justify-center"
+                                style={{ width: '32px', height: '32px', color: 'var(--ink-3)', background: 'transparent', border: 'none', cursor: 'pointer' }}
+                            >
+                                {showPassword ? <EyeSlash size={20} /> : <Eye size={20} />}
+                            </button>
                         </div>
                     </div>
 

@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useFinance, MemberPaymentHistory } from '@/hooks/useFinance'
+import { formatMoney } from '@/components/Finance/formatMoney'
 
 const fmtDate = (d: string) => new Date(d).toLocaleDateString('vi-VN')
 
@@ -27,16 +28,16 @@ export default function MemberPaymentHistoryPage() {
         <div className="screen-body" style={{ maxWidth: 800, margin: '0 auto', width: '100%' }}>
             <button className="btn btn-ghost" onClick={() => router.push('/app/finance/report')} style={{ alignSelf: 'flex-start' }}>← Báo cáo thu</button>
             <div className="sec-title" style={{ fontSize: 22, marginTop: 8 }}>Lịch sử đóng tiền{data ? `: ${data.member.full_name}` : ''}</div>
-            {data && <p style={{ color: 'var(--ink-3)', fontSize: 13, margin: '4px 0 16px' }}>Tổng đã đóng: <b>{total.toLocaleString('vi-VN')} đ</b></p>}
+            {data && <p style={{ color: 'var(--ink-3)', fontSize: 13, margin: '4px 0 16px' }}>Tổng đã đóng: <b>{formatMoney(total)}</b></p>}
 
             {loading ? (
-                <div className="card pad" style={{ textAlign: 'center' }}>Đang tải...</div>
+                <div className="skeleton" style={{ height: 160 }} />
             ) : !data || data.payments.length === 0 ? (
                 <div className="card pad" style={{ textAlign: 'center' }}>Chưa có khoản đóng nào</div>
             ) : (
                 <div className="card" style={{ display: 'flex', flexDirection: 'column' }}>
                     {data.payments.map(p => (
-                        <div key={p.id} style={{ padding: '12px 16px', borderBottom: '1px solid #E7ECF3', display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                        <div key={p.id} style={{ padding: '12px 16px', borderBottom: '1px solid var(--line)', display: 'flex', justifyContent: 'space-between', gap: 12 }}>
                             <div style={{ minWidth: 0 }}>
                                 <div style={{ fontWeight: 600, fontSize: 14 }}>{p.campaign_name || p.description || 'Khoản thu'}</div>
                                 <div style={{ color: 'var(--ink-3)', fontSize: 12, marginTop: 2 }}>
@@ -49,7 +50,7 @@ export default function MemberPaymentHistoryPage() {
                                     <span style={{ color: 'var(--ink-3)', fontSize: 12 }}>Không có minh chứng</span>
                                 )}
                             </div>
-                            <div style={{ fontWeight: 700, color: 'var(--brand-600)', whiteSpace: 'nowrap' }}>{p.amount.toLocaleString('vi-VN')} đ</div>
+                            <div style={{ fontWeight: 700, color: 'var(--brand-600)', whiteSpace: 'nowrap' }}>{formatMoney(p.amount)}</div>
                         </div>
                     ))}
                 </div>

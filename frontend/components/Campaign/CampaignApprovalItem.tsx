@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import { formatMoney } from '@/components/Finance/formatMoney'
 import { Button } from '@/components/Common/Button'
 import { Badge } from '@/components/Common/Badge'
 import { Campaign } from '@/hooks/useCampaign'
@@ -43,7 +44,7 @@ export const CampaignApprovalItem: React.FC<CampaignApprovalItemProps> = ({
         <div className="p-lg border border-light-gray rounded-lg bg-white hover:bg-bone transition-colors">
             <div className="mb-md">
                 <h3 className="text-lg font-bold text-black mb-xs">{campaign.name}</h3>
-                <p className="text-caption text-gray">{campaign.amount_per_member?.toLocaleString('vi-VN')}₫/thành viên</p>
+                <p className="text-caption text-gray">{formatMoney(campaign.amount_per_member)}/thành viên</p>
             </div>
 
             <p className="text-body text-gray mb-md line-clamp-2">{campaign.description}</p>

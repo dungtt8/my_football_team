@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation'
 import {
     House,
     CheckSquare,
-    Trophy,
+    CurrencyDollar,
     CreditCard,
     User,
 } from 'phosphor-react'
@@ -18,7 +18,7 @@ interface TabItem {
     iconActive: React.ReactNode
 }
 
-// Order matches redesign-mockup.html bottom nav
+// Leaderboard is reachable from home; admin from the profile page / drawer
 const TAB_ITEMS: TabItem[] = [
     {
         id: 'home',
@@ -35,11 +35,11 @@ const TAB_ITEMS: TabItem[] = [
         iconActive: <CheckSquare size={23} weight="fill" />,
     },
     {
-        id: 'rank',
-        label: 'BXH',
-        path: '/app/attendance/leaderboard',
-        icon: <Trophy size={23} weight="regular" />,
-        iconActive: <Trophy size={23} weight="fill" />,
+        id: 'finance',
+        label: 'Tài chính',
+        path: '/app/finance',
+        icon: <CurrencyDollar size={23} weight="regular" />,
+        iconActive: <CurrencyDollar size={23} weight="fill" />,
     },
     {
         id: 'campaigns',
@@ -60,7 +60,7 @@ const TAB_ITEMS: TabItem[] = [
 export const BottomTabBar: React.FC = () => {
     const pathname = usePathname()
 
-    // Exact-ish matching so BXH (a sub-path of attendance) doesn't also light up Điểm danh
+    // Exact-ish matching so sub-paths of attendance map to the right tab
     const isActive = (path: string) => {
         if (path === '/app/attendance') {
             return (
@@ -76,7 +76,7 @@ export const BottomTabBar: React.FC = () => {
 
     return (
         <nav
-            className="fixed bottom-0 left-0 right-0 z-40 md:hidden"
+            className="fixed bottom-0 left-0 right-0 z-40 lg:hidden"
                 style={{
                     background: 'rgba(255,255,255,0.92)',
                     backdropFilter: 'blur(18px)',

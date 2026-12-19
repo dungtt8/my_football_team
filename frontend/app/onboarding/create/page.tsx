@@ -63,15 +63,15 @@ export default function CreateTeamPage() {
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           <div>
-            <label style={{ fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Tên đội *</label>
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="VD: AFC Phoenix" style={inputStyle} />
+            <label htmlFor="team-name" style={{ fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Tên đội *</label>
+            <input id="team-name" name="name" autoComplete="organization" value={name} onChange={e => setName(e.target.value)} placeholder="VD: AFC Phoenix" style={inputStyle} />
           </div>
           <div>
-            <label style={{ fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Mô tả (tuỳ chọn)</label>
-            <textarea value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Giới thiệu về đội..." style={{ ...inputStyle, resize: 'none' }} />
+            <label htmlFor="team-desc" style={{ fontSize: '12px', color: G.t3, textTransform: 'uppercase', letterSpacing: '0.08em', display: 'block', marginBottom: '8px' }}>Mô tả (tuỳ chọn)</label>
+            <textarea id="team-desc" name="description" value={description} onChange={e => setDescription(e.target.value)} rows={3} placeholder="Giới thiệu về đội..." style={{ ...inputStyle, resize: 'none' }} />
           </div>
 
-          {error && <p style={{ color: '#F04438', fontSize: '13px', margin: 0 }}>{error}</p>}
+          {error && <p role="alert" style={{ color: '#D92D20', fontSize: '13px', margin: 0 }}>{error}</p>}
 
           <button type="submit" disabled={loading} style={{
             padding: '16px', borderRadius: '14px', border: 'none', cursor: 'pointer',

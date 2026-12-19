@@ -5,7 +5,8 @@ import { useRouter, useParams } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useAttendance, AttendanceSession, AttendanceCheckin, SessionStats } from '@/hooks/useAttendance'
 import { useToast } from '@/hooks/useToast'
-import { ArrowLeft } from 'phosphor-react'
+import { ArrowLeft, SoccerBall, PersonSimpleRun, PencilSimple, MapPin, Prohibit, Clock, CheckCircle, XCircle, Hourglass, Bell, Check } from 'phosphor-react'
+import { Modal } from '@/components/Common/Modal'
 import { SessionForm, SessionFormData } from '@/components/Attendance/SessionForm'
 import MatchPerformancePanel from '@/components/Attendance/MatchPerformancePanel'
 
@@ -118,6 +119,8 @@ export default function SessionDetailPage() {
 
     if (!session) return null
     const isMatch = session.session_type === 'match'
+    // Result, personal stats and MOTM only make sense once the match has started
+    const hasStarted = new Date(session.session_date).getTime() <= Date.now()
 
     return (
         <div className="screen-body page-wrap" style={{ color: G.t1 }}>
@@ -125,7 +128,7 @@ export default function SessionDetailPage() {
             {/* Back */}
             <button onClick={() => router.back()} style={{
                 display: 'flex', alignItems: 'center', gap: '6px', fontSize: '13px',
-                fontWeight: 500, color: G.t3, background: 'none', border: 'none',
+                fontWeight: 500, color: G.t2, background: 'none', border: 'none',
                 cursor: 'pointer', padding: 0, marginBottom: '24px',
             }}>
                 <ArrowLeft size={16} /> Quay lại
@@ -135,7 +138,7 @@ export default function SessionDetailPage() {
             <div style={{ marginBottom: '28px' }}>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '8px' }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                        <span style={{ fontSize: '36px' }}>{isMatch ? '⚽' : '🏃'}</span>
+                        <span style={{ color: G.accent, display: 'flex' }}>{isMatch ? <SoccerBall size={36} weight="duotone" /> : <PersonSimpleRun size={36} weight="duotone" />}</span>
                         <div>
                             <p style={{ fontSize: '12px', fontWeight: 600, letterSpacing: '0.12em', textTransform: 'uppercase', color: G.accent, margin: '0 0 4px' }}>
                                 {isMatch ? 'Trận đấu' : 'Buổi tập'}
@@ -149,13 +152,14 @@ export default function SessionDetailPage() {
                         <button onClick={() => setShowEditForm(true)} style={{
                             flexShrink: 0, padding: '8px 14px', borderRadius: '10px', fontSize: '12px', fontWeight: 600,
                             cursor: 'pointer', background: G.glass, color: G.t1, border: `1px solid ${G.glassBorder}`,
+                            display: 'inline-flex', alignItems: 'center', gap: 6,
                         }}>
-                            ✏️ Chỉnh sửa
+                            <PencilSimple size={14} /> Chỉnh sửa
                         </button>
                     )}
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                    {session.location && <span style={{ fontSize: '12px', color: G.t2 }}>📍 {session.location}</span>}
+                    {session.location && <span style={{ fontSize: '12px', color: G.t2, display: 'inline-flex', alignItems: 'center', gap: 4 }}><MapPin size={13} /> {session.location}</span>}
                     <span style={{
                         fontSize: '12px', fontWeight: 600, padding: '3px 10px', borderRadius: '20px',
                         background: isActive ? G.accentDim : G.glass,
@@ -166,10 +170,10 @@ export default function SessionDetailPage() {
                     </span>
                 </div>
                 {session.check_in_deadline && (
-                    <p style={{ fontSize: '12px', color: isDeadlinePassed ? G.red : G.t3, margin: 0 }}>
+                    <p style={{ fontSize: '12px', color: isDeadlinePassed ? G.red : G.t2, margin: 0, display: 'flex', alignItems: 'center', gap: 4 }}>
                         {isDeadlinePassed
-                            ? '⛔ Đã hết hạn phản hồi'
-                            : `⏰ Hạn phản hồi: ${fmtTime(session.check_in_deadline)}`}
+                            ? <><Prohibit size={13} /> Đã hết hạn phản hồi</>
+                            : <><Clock size={13} /> Hạn phản hồi: {fmtTime(session.check_in_deadline)}</>}
                     </p>
                 )}
                 {session.description && (
@@ -182,7 +186,7 @@ export default function SessionDetailPage() {
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '8px', marginBottom: '28px' }}>
                     {[
                         { label: 'Tham gia', value: stats.yes, color: G.accent, bg: G.accentDim, border: 'rgba(18,183,106,0.2)' },
-                        { label: 'Không', value: stats.no, color: G.red, bg: G.redDim, border: 'rgba(240,68,56,0.2)' },
+                        { label: 'Vắng', value: stats.no, color: G.red, bg: G.redDim, border: 'rgba(240,68,56,0.2)' },
                         { label: 'Chưa trả lời', value: stats.pending, color: G.yellow, bg: G.yellowDim, border: 'rgba(245,166,35,0.2)' },
                         { label: 'Tổng', value: stats.total, color: G.t1, bg: G.glass, border: G.glassBorder },
                     ].map(s => (
@@ -194,7 +198,7 @@ export default function SessionDetailPage() {
                 </div>
             )}
 
-            {isMatch && (
+            {isMatch && hasStarted && (
                 <MatchPerformancePanel
                     sessionId={id}
                     isManager={isManager}
@@ -207,7 +211,7 @@ export default function SessionDetailPage() {
             )}
 
             {/* Member: my response card */}
-            {!isManager && (
+            {(
                 <div style={{
                     background: myCheckin?.response === 'yes' ? G.accentDim : myCheckin?.response === 'no' ? G.redDim : G.glass,
                     border: `1px solid ${myCheckin?.response === 'yes' ? 'rgba(18,183,106,0.30)' : myCheckin?.response === 'no' ? 'rgba(240,68,56,0.25)' : G.glassBorder}`,
@@ -215,10 +219,10 @@ export default function SessionDetailPage() {
                 }}>
                     {myCheckin?.response === 'yes' ? (
                         <div style={{ textAlign: 'center' }}>
-                            <p style={{ fontSize: '40px', margin: '0 0 8px' }}>✅</p>
+                            <p style={{ margin: '0 0 8px', color: G.accent, display: 'flex', justifyContent: 'center' }}><CheckCircle size={40} weight="fill" /></p>
                             <p style={{ fontWeight: 700, fontSize: '16px', color: G.accent, margin: '0 0 4px' }}>Bạn sẽ tham gia</p>
                             {myCheckin.responded_at && (
-                                <p style={{ fontSize: '12px', color: G.t3, margin: 0 }}>Phản hồi lúc {fmtTime(myCheckin.responded_at)}</p>
+                                <p style={{ fontSize: '12px', color: G.t2, margin: 0 }}>Phản hồi lúc {fmtTime(myCheckin.responded_at)}</p>
                             )}
                             {canRespond && myCheckin?.id && (
                                 <button
@@ -232,10 +236,10 @@ export default function SessionDetailPage() {
                         </div>
                     ) : myCheckin?.response === 'no' ? (
                         <div style={{ textAlign: 'center' }}>
-                            <p style={{ fontSize: '40px', margin: '0 0 8px' }}>❌</p>
+                            <p style={{ margin: '0 0 8px', color: G.red, display: 'flex', justifyContent: 'center' }}><XCircle size={40} weight="fill" /></p>
                             <p style={{ fontWeight: 700, fontSize: '16px', color: G.red, margin: '0 0 4px' }}>Bạn không tham gia</p>
                             {myCheckin.responded_at && (
-                                <p style={{ fontSize: '12px', color: G.t3, margin: 0 }}>Phản hồi lúc {fmtTime(myCheckin.responded_at)}</p>
+                                <p style={{ fontSize: '12px', color: G.t2, margin: 0 }}>Phản hồi lúc {fmtTime(myCheckin.responded_at)}</p>
                             )}
                             {canRespond && myCheckin?.id && (
                                 <button
@@ -249,7 +253,7 @@ export default function SessionDetailPage() {
                         </div>
                     ) : isDeadlinePassed ? (
                         <div style={{ textAlign: 'center' }}>
-                            <p style={{ fontSize: '40px', margin: '0 0 8px' }}>⛔</p>
+                            <p style={{ margin: '0 0 8px', color: G.red, display: 'flex', justifyContent: 'center' }}><Prohibit size={40} weight="fill" /></p>
                             <p style={{ fontWeight: 600, fontSize: '15px', color: G.red, margin: 0 }}>Đã hết hạn phản hồi</p>
                         </div>
                     ) : !isActive ? (
@@ -267,16 +271,17 @@ export default function SessionDetailPage() {
                             <div style={{ display: 'flex', gap: '10px' }}>
                                 <button
                                     disabled={!!isActing}
-                                    onClick={() => act('yes', () => respondToCheckin(myCheckin.id, 'yes').then(() => {}), '✅ Đã xác nhận tham gia! +10 điểm')}
+                                    onClick={() => act('yes', () => respondToCheckin(myCheckin.id, 'yes').then(() => {}), 'Đã xác nhận tham gia! +10 điểm')}
                                     style={{
                                         flex: 1, padding: '14px', borderRadius: '14px', border: 'none', cursor: 'pointer',
                                         background: `linear-gradient(135deg, ${G.accent}, #039855)`,
                                         color: '#FFFFFF', fontWeight: 700, fontSize: '15px',
                                         boxShadow: '0 4px 24px rgba(18,183,106,0.35)',
+                                        display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
                                         opacity: isActing ? 0.6 : 1, transition: 'opacity 0.2s',
                                     }}
                                 >
-                                    {isActing === 'yes' ? 'Đang xử lý...' : '✓ Có, tôi tham gia'}
+                                    {isActing === 'yes' ? 'Đang xử lý...' : <><Check size={16} weight="bold" /> Có, tôi tham gia</>}
                                 </button>
                                 <button
                                     disabled={!!isActing}
@@ -310,7 +315,7 @@ export default function SessionDetailPage() {
                         {([
                             ['all', 'Tất cả', stats?.total ?? 0, G.t3, G.glass, G.glassBorder],
                             ['yes', 'Tham gia', stats?.yes ?? 0, G.accent, G.accentDim, 'rgba(18,183,106,0.25)'],
-                            ['no', 'Không', stats?.no ?? 0, G.red, G.redDim, 'rgba(240,68,56,0.25)'],
+                            ['no', 'Vắng', stats?.no ?? 0, G.red, G.redDim, 'rgba(240,68,56,0.25)'],
                             ['pending', 'Chưa trả lời', stats?.pending ?? 0, G.yellow, G.yellowDim, 'rgba(245,166,35,0.25)'],
                         ] as const).map(([tab, label, count, color, bg, border]) => (
                             <button key={tab} onClick={() => setActiveTab(tab as any)} style={{
@@ -333,13 +338,13 @@ export default function SessionDetailPage() {
                                 borderRadius: '14px', backdropFilter: 'blur(12px)',
                             }}>
                                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-                                    <span style={{ fontSize: '18px' }}>
-                                        {c.response === 'yes' ? '✅' : c.response === 'no' ? '❌' : '⏳'}
+                                    <span style={{ display: 'flex', color: c.response === 'yes' ? G.accent : c.response === 'no' ? G.red : G.yellow }}>
+                                        {c.response === 'yes' ? <CheckCircle size={20} weight="fill" /> : c.response === 'no' ? <XCircle size={20} weight="fill" /> : <Hourglass size={20} />}
                                     </span>
                                     <div>
                                         <p style={{ margin: 0, fontSize: '14px', fontWeight: 600, color: G.t1 }}>{c.full_name || c.email}</p>
                                         {c.responded_at && (
-                                            <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t3 }}>lúc {fmtTime(c.responded_at)}</p>
+                                            <p style={{ margin: '2px 0 0', fontSize: '12px', color: G.t2 }}>lúc {fmtTime(c.responded_at)}</p>
                                         )}
                                     </div>
                                 </div>
@@ -350,19 +355,23 @@ export default function SessionDetailPage() {
                                         color: c.response === 'yes' ? G.accent : c.response === 'no' ? G.red : G.yellow,
                                         border: `1px solid ${c.response === 'yes' ? 'rgba(18,183,106,0.2)' : c.response === 'no' ? 'rgba(240,68,56,0.2)' : 'rgba(245,166,35,0.2)'}`,
                                     }}>
-                                        {c.response === 'yes' ? 'Tham gia' : c.response === 'no' ? 'Không' : 'Chưa trả lời'}
+                                        {c.response === 'yes' ? 'Tham gia' : c.response === 'no' ? 'Vắng' : 'Chưa trả lời'}
                                     </span>
-                                    {isManager && isActive && c.response !== 'yes' && (
+                                    {isManager && isActive && (
                                         <button
                                             disabled={!!isActing}
-                                            onClick={() => act(`confirm-${c.id}`, () => managerRespondToCheckin(c.id, 'yes').then(() => {}), `Đã xác nhận tham gia cho ${c.full_name || c.email}`)}
+                                            onClick={() => {
+                                                const next = c.response === 'yes' ? 'no' : 'yes'
+                                                act(`confirm-${c.id}`, () => managerRespondToCheckin(c.id, next).then(() => {}), `Đã ${next === 'yes' ? 'xác nhận tham gia' : 'đánh dấu vắng'} cho ${c.full_name || c.email}`)
+                                            }}
                                             style={{
                                                 fontSize: '12px', fontWeight: 600, padding: '4px 10px', borderRadius: '20px', cursor: 'pointer',
-                                                background: G.accentDim, color: G.accent, border: `1px solid rgba(18,183,106,0.25)`,
+                                                background: c.response === 'yes' ? G.redDim : G.accentDim, color: c.response === 'yes' ? G.red : G.accent,
+                                                border: `1px solid ${c.response === 'yes' ? 'rgba(240,68,56,0.25)' : 'rgba(18,183,106,0.25)'}`,
                                                 opacity: isActing ? 0.6 : 1,
                                             }}
                                         >
-                                            {isActing === `confirm-${c.id}` ? '...' : 'Xác nhận'}
+                                            {isActing === `confirm-${c.id}` ? '...' : c.response === 'yes' ? 'Đánh dấu vắng' : 'Xác nhận'}
                                         </button>
                                     )}
                                 </div>
@@ -387,7 +396,7 @@ export default function SessionDetailPage() {
                         opacity: isActing ? 0.6 : 1,
                     }}
                 >
-                    {isActing === 'remind' ? 'Đang gửi...' : `🔔 Nhắc điểm danh (${stats?.pending} chưa phản hồi)`}
+                    {isActing === 'remind' ? 'Đang gửi...' : <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><Bell size={16} /> Nhắc điểm danh ({stats?.pending} chưa phản hồi)</span>}
                 </button>
             )}
 
@@ -422,15 +431,7 @@ export default function SessionDetailPage() {
             )}
 
             {/* Edit session modal (manager) */}
-            {showEditForm && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.85)', backdropFilter: 'blur(8px)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }}
-                    onClick={() => setShowEditForm(false)}>
-                    <div style={{ background: '#F4F7FB', border: `1px solid ${G.glassBorder}`, borderRadius: '24px 24px 0 0', padding: '24px', width: '100%', maxWidth: '600px', margin: '0 auto', maxHeight: '90vh', overflowY: 'auto' }}
-                        onClick={e => e.stopPropagation()}>
-                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '20px' }}>
-                            <h2 style={{ fontSize: '20px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1, margin: 0 }}>Chỉnh sửa buổi tập</h2>
-                            <button onClick={() => setShowEditForm(false)} style={{ background: '#FFFFFF', border: `1px solid ${G.glassBorder}`, color: G.t2, borderRadius: '10px', padding: '6px 12px', cursor: 'pointer', fontSize: '18px', lineHeight: 1 }}>✕</button>
-                        </div>
+            <Modal open={showEditForm} onClose={() => setShowEditForm(false)} title="Chỉnh sửa buổi tập" variant="sheet" busy={isSavingEdit}>
                         <SessionForm
                             initialData={{
                                 session_date: session.session_date,
@@ -442,12 +443,10 @@ export default function SessionDetailPage() {
                             onSubmit={handleEditSubmit}
                             isLoading={isSavingEdit}
                             onCancel={() => setShowEditForm(false)}
-                            submitLabel="✓ Lưu thay đổi"
+                            submitLabel="Lưu thay đổi"
                             loadingLabel="Đang lưu..."
                         />
-                    </div>
-                </div>
-            )}
+            </Modal>
         </div>
     )
 }

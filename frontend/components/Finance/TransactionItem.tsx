@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { formatMoney } from './formatMoney'
 import { Badge } from '@/components/Common/Badge'
 import { Transaction } from '@/hooks/useFinance'
 
@@ -12,14 +13,7 @@ interface TransactionItemProps {
     onReject?: (id: string) => void
 }
 
-const formatCurrency = (value: number): string => {
-    return new Intl.NumberFormat('vi-VN', {
-        style: 'currency',
-        currency: 'VND',
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0,
-    }).format(value)
-}
+const formatCurrency = formatMoney
 
 const formatDate = (dateString: string): string => {
     return new Date(dateString).toLocaleDateString('vi-VN', {

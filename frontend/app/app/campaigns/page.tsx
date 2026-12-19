@@ -7,6 +7,9 @@ import { useCampaign, Campaign, CampaignReport } from '@/hooks/useCampaign'
 import { useToast } from '@/hooks/useToast'
 import { CampaignForm } from '@/components/Campaign/CampaignForm'
 import { Viewport } from '@/components/Common/Viewport'
+import { Modal } from '@/components/Common/Modal'
+import { formatMoney } from '@/components/Finance/formatMoney'
+import { Clock, CheckCircle } from 'phosphor-react'
 
 type CampaignFormData = { name: string; amount_per_member: number; deadline?: string; description?: string }
 
@@ -21,6 +24,8 @@ export default function CampaignsPage() {
     const [reports, setReports] = useState<Record<string, CampaignReport>>({})
     const [showForm, setShowForm] = useState(false)
     const [isCreating, setIsCreating] = useState(false)
+    const [isLoading, setIsLoading] = useState(true)
+    const [tab, setTab] = useState<'active' | 'closed'>('active')
 
     const loadCampaigns = useCallback(async () => {
         try {
@@ -39,6 +44,7 @@ export default function CampaignsPage() {
             entries.forEach(e => { if (e) map[e[0]] = e[1] })
             setReports(map)
         } catch { toast('Không thể tải khoản thu', 'error') }
+        finally { setIsLoading(false) }
     }, [listCampaigns, getReport, toast])
 
     useEffect(() => {
@@ -56,17 +62,23 @@ export default function CampaignsPage() {
         finally { setIsCreating(false) }
     }
 
-    const fmtMoney = (n: number) => (n || 0).toLocaleString('vi-VN') + 'đ'
+    const fmtMoney = formatMoney
     const fmtDate = (d: string) => new Date(d).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
 
     const myAssignment = (c: Campaign) => c.assignments?.find(a => a.user_id === user?.id)
     const needsToPay = (c: Campaign) => {
         const mine = myAssignment(c)
-        return c.status === 'active' && mine && mine.status !== 'approved' && mine.status !== 'exempt'
+        // Only unconfirmed or rejected payments still need action from the member
+        return c.status === 'active' && mine && (mine.status === 'pending_confirmation' || mine.status === 'rejected')
     }
+    const awaitingApproval = (c: Campaign) =>
+        c.status === 'active' && myAssignment(c)?.status === 'pending_approval'
 
     const activeCampaigns = campaigns.filter(c => c.status === 'active')
+    const closedCampaigns = campaigns.filter(c => c.status === 'closed')
     const highlight = activeCampaigns.find(c => needsToPay(c))
+    // The highlighted campaign has its own card, so don't repeat it in the list
+    const listedCampaigns = tab === 'active' ? activeCampaigns.filter(c => c.id !== highlight?.id) : closedCampaigns
 
     // Payment history: user's approved assignments across campaigns.
     const history = campaigns
@@ -84,21 +96,26 @@ export default function CampaignsPage() {
                 <b className="amt-neg" style={{ fontSize: 20 }}>{fmtMoney(highlight.amount_per_member)}</b>
             </div>
             <div className="match-title" style={{ fontSize: 16 }}>{highlight.name}</div>
-            <div className="meta">⏰&nbsp;Hạn đóng: {highlight.deadline ? fmtDate(highlight.deadline) : 'Không giới hạn'}</div>
-            <div style={{ display: 'flex', gap: 10, marginTop: 15 }}>
-                <button className="btn btn-primary" style={{ flex: 1, padding: 13 }} onClick={() => goDetail(highlight.id)}>Chuyển khoản QR</button>
-                <button className="btn btn-ghost" style={{ padding: '13px 16px' }} onClick={() => goDetail(highlight.id)}>Tiền mặt</button>
-            </div>
+            <div className="meta" style={{ display: 'flex', alignItems: 'center', gap: 6 }}><Clock size={14} weight="bold" />Hạn đóng: {highlight.deadline ? fmtDate(highlight.deadline) : 'Không giới hạn'}</div>
+            <button className="btn btn-primary btn-block" style={{ marginTop: 15, padding: 13 }} onClick={() => goDetail(highlight.id)}>Đóng quỹ</button>
         </div>
     )
 
     const runningCampaignsEl = (
         <div>
-            <div className="sec-title" style={{ marginBottom: 12 }}>Chiến dịch đang chạy</div>
-            {activeCampaigns.length === 0 ? (
-                <div className="card empty">Chưa có chiến dịch nào đang chạy</div>
+            <div className="pills" style={{ marginBottom: 12 }} role="tablist">
+                <button role="tab" aria-selected={tab === 'active'} className={tab === 'active' ? 'pill on' : 'pill'} onClick={() => setTab('active')}>Đang chạy</button>
+                <button role="tab" aria-selected={tab === 'closed'} className={tab === 'closed' ? 'pill on' : 'pill'} onClick={() => setTab('closed')}>Đã đóng</button>
+            </div>
+            {isLoading ? (
+                <>
+                    <div className="skeleton" style={{ height: 110, marginBottom: 12 }} />
+                    <div className="skeleton" style={{ height: 110 }} />
+                </>
+            ) : listedCampaigns.length === 0 ? (
+                <div className="card empty">{tab === 'active' ? 'Không còn chiến dịch nào đang chạy' : 'Chưa có khoản thu nào đã đóng'}</div>
             ) : (
-                activeCampaigns.map(c => {
+                listedCampaigns.map(c => {
                     const r = reports[c.id]
                     const collected = r?.approved_total ?? 0
                     const expected = r?.expected_total ?? (c.amount_per_member * (r?.total_members ?? c.assignments?.length ?? 0))
@@ -106,6 +123,7 @@ export default function CampaignsPage() {
                     const approved = r?.status_breakdown?.approved ?? c.assignments?.filter(a => a.status === 'approved').length ?? 0
                     const percent = expected > 0 ? Math.round((collected / expected) * 100) : 0
                     const unpaid = needsToPay(c)
+                    const waiting = awaitingApproval(c)
 
                     return (
                         <div role="button" tabIndex={0} key={c.id} className="card pad" style={{ marginBottom: 12, cursor: 'pointer' }} onClick={() => goDetail(c.id)}>
@@ -113,7 +131,9 @@ export default function CampaignsPage() {
                                 <b style={{ fontFamily: 'var(--font-head)', fontSize: 15 }}>{c.name}</b>
                                 {unpaid
                                     ? <span className="badge pend">Bạn chưa đóng</span>
-                                    : <span className="badge ok">{percent}%</span>}
+                                    : waiting
+                                        ? <span className="badge info">Đã gửi - chờ duyệt</span>
+                                        : <span className="badge ok">{percent}%</span>}
                             </div>
                             <div className="meta" style={{ margin: '8px 0 2px' }}>{approved} / {total} thành viên đã đóng</div>
                             <div className="bar"><i style={{ width: `${percent}%` }} /></div>
@@ -136,10 +156,10 @@ export default function CampaignsPage() {
             <div className="card">
                 {history.map(({ campaign, a }) => (
                     <div key={campaign.id} className="row">
-                        <div className="lead" style={{ background: 'var(--brand-050)' }}>✅</div>
+                        <div className="lead" style={{ background: 'var(--brand-050)', color: 'var(--brand-700)' }}><CheckCircle size={22} weight="fill" /></div>
                         <div className="rc">
                             <b>{campaign.name}</b>
-                            <small>{a?.updated_at ? fmtDate(a.updated_at) : ''} · Chuyển khoản</small>
+                            <small>{a?.updated_at ? fmtDate(a.updated_at) : ''}</small>
                         </div>
                         <span className="amt-pos">{fmtMoney(campaign.amount_per_member)}</span>
                     </div>
@@ -192,29 +212,9 @@ export default function CampaignsPage() {
             </Viewport>
 
             {/* Create modal */}
-            {showForm && (
-                <div style={{ position: 'fixed', top: 0, right: 0, bottom: 0, left: 'var(--content-left-offset, 0px)', background: 'rgba(15,23,42,0.6)', backdropFilter: 'blur(6px)', zIndex: 50, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 }}
-                    onClick={() => setShowForm(false)}>
-                    <div style={{ background: 'var(--surface)', border: '1px solid var(--line)', borderRadius: 'var(--r-xl)', width: '100%', maxWidth: 460, maxHeight: '90vh', overflow: 'hidden', boxShadow: 'var(--sh-3)', display: 'flex', flexDirection: 'column' }}
-                        onClick={e => e.stopPropagation()}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '20px 24px', borderBottom: '1px solid var(--line)' }}>
-                            <div className="crest" style={{ fontSize: 18 }}>💰</div>
-                            <div style={{ flex: 1 }}>
-                                <h2 style={{ margin: 0, fontSize: 18 }}>Tạo khoản thu mới</h2>
-                                <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--ink-3)' }}>Thu quỹ đội theo chiến dịch</p>
-                            </div>
-                            <button
-                                onClick={() => setShowForm(false)}
-                                aria-label="Đóng"
-                                style={{ width: 32, height: 32, borderRadius: '50%', border: '1px solid var(--line)', background: 'var(--surface-2)', color: 'var(--ink-3)', display: 'grid', placeItems: 'center', cursor: 'pointer', fontSize: 16, lineHeight: 1 }}
-                            >×</button>
-                        </div>
-                        <div style={{ padding: 24, overflowY: 'auto' }}>
-                            <CampaignForm onSubmit={handleCreate} isLoading={isCreating} onCancel={() => setShowForm(false)} />
-                        </div>
-                    </div>
-                </div>
-            )}
+            <Modal open={showForm} onClose={() => setShowForm(false)} title="Tạo khoản thu mới" eyebrow="Thu quỹ đội theo chiến dịch" busy={isCreating}>
+                <CampaignForm onSubmit={handleCreate} isLoading={isCreating} onCancel={() => setShowForm(false)} />
+            </Modal>
         </div>
     )
 }

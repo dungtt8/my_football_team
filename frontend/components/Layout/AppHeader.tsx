@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { List, MagnifyingGlass, CaretLeft, CaretRight, ArrowsDownUp, Plus } from 'phosphor-react'
+import { List, CaretLeft, CaretRight, ArrowsDownUp } from 'phosphor-react'
 import { useAuthContext } from '@/contexts/AuthContext'
 import TeamSwitcher from '@/components/Common/TeamSwitcher'
 
@@ -9,28 +9,18 @@ interface AppHeaderProps {
     teamName?: string
     teamLogo?: string
     onMenuClick?: () => void
-    showSearch?: boolean
     isSidebarOpen?: boolean
     onSidebarToggle?: () => void
     isDesktop?: boolean
-    searchPlaceholder?: string
-    onSearch?: (value: string) => void
-    createLabel?: string
-    onCreateClick?: () => void
 }
 
 export const AppHeader: React.FC<AppHeaderProps> = ({
     teamName = 'My Football Team',
     teamLogo,
     onMenuClick,
-    showSearch = false,
     isSidebarOpen = true,
     onSidebarToggle,
     isDesktop = false,
-    searchPlaceholder = 'Tìm cầu thủ, khoản thu, giao dịch…',
-    onSearch,
-    createLabel,
-    onCreateClick,
 }) => {
     const { user, team } = useAuthContext()
     const [teamSwitcherOpen, setTeamSwitcherOpen] = useState(false)
@@ -90,8 +80,9 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                         >
                             ⚽
                         </div>
+                        {/* Team name is shown in the team switcher on mobile */}
                         <span
-                            className="font-bold text-sm tracking-tight"
+                            className="hidden md:inline font-bold text-sm tracking-tight"
                             style={{ color: 'var(--ink)', fontFamily: 'var(--font-head)' }}
                         >
                             {team?.name || teamName}
@@ -99,69 +90,8 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                     </div>
                 </div>
 
-                {/* Center: Search bar (desktop only) — matches redesign-mockup.html .dsearch */}
-                {showSearch && (
-                    <div
-                        className="hidden md:flex items-center gap-2"
-                        style={{
-                            flex: 1,
-                            maxWidth: '420px',
-                            margin: '0 16px',
-                            background: 'var(--surface-2)',
-                            border: '1px solid var(--line)',
-                            borderRadius: '12px',
-                            padding: '10px 14px',
-                            color: 'var(--ink-3)',
-                        }}
-                    >
-                        <MagnifyingGlass size={16} weight="bold" />
-                        <input
-                            type="text"
-                            placeholder={searchPlaceholder}
-                            onChange={(e) => onSearch?.(e.target.value)}
-                            style={{
-                                border: 'none',
-                                outline: 'none',
-                                background: 'transparent',
-                                fontSize: '13px',
-                                color: 'var(--ink)',
-                                width: '100%',
-                            }}
-                        />
-                    </div>
-                )}
-
                 {/* Right: Search icon (mobile) + Create + Team switcher */}
                 <div className="flex items-center gap-2">
-                    {showSearch && (
-                        <button
-                            className="md:hidden flex items-center justify-center w-10 h-10 rounded-xl transition-all active:scale-95"
-                            style={iconBtn}
-                            aria-label="Tìm kiếm"
-                        >
-                            <MagnifyingGlass size={18} weight="bold" />
-                        </button>
-                    )}
-
-                    {createLabel && (
-                        <button
-                            onClick={onCreateClick}
-                            className="hidden md:flex items-center justify-center gap-2 rounded-xl transition-all active:scale-95"
-                            style={{
-                                padding: '10px 16px',
-                                background: 'var(--brand-gradient)',
-                                color: '#fff',
-                                fontWeight: 700,
-                                fontSize: '13px',
-                                boxShadow: 'var(--shadow-brand)',
-                                border: 'none',
-                            }}
-                        >
-                            <Plus size={16} weight="bold" />
-                            {createLabel}
-                        </button>
-                    )}
-
                     {user && (
                         <button
                             onClick={() => setTeamSwitcherOpen(true)}

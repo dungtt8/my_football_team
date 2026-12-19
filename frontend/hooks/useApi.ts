@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useCallback } from 'react'
+import { useState, useCallback, useRef } from 'react'
 import { apiClient } from '@/lib/api'
 import { useAuth } from './useAuth'
 
@@ -11,6 +11,9 @@ interface UseApiOptions {
 
 export const useApi = () => {
   const { isAuthenticated, isLoading: authLoading } = useAuth()
+  // Keep the latest auth state in a ref so in-flight requests see it change
+  const authRef = useRef({ isAuthenticated, authLoading })
+  authRef.current = { isAuthenticated, authLoading }
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error | null>(null)
 
@@ -21,15 +24,14 @@ export const useApi = () => {
       body?: any,
       options?: UseApiOptions
     ) => {
-      // Wait for auth to finish loading, then check if authenticated
-      if (authLoading) {
-        const err = new Error('Authentication is still loading')
-        setError(err)
-        options?.onError?.(err)
-        throw err
+      // Wait (up to 5s) for auth to finish loading instead of failing,
+      // so pages that fetch in a mount effect work on F5 / direct URL / PWA
+      const start = Date.now()
+      while (authRef.current.authLoading && Date.now() - start < 5000) {
+        await new Promise(resolve => setTimeout(resolve, 50))
       }
 
-      if (!isAuthenticated) {
+      if (authRef.current.authLoading || !authRef.current.isAuthenticated) {
         const err = new Error('Not authenticated')
         setError(err)
         options?.onError?.(err)
@@ -78,7 +80,7 @@ export const useApi = () => {
         setLoading(false)
       }
     },
-    [isAuthenticated, authLoading]
+    []
   )
 
   return {

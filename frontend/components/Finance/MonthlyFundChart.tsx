@@ -3,19 +3,12 @@
 import React from 'react'
 import { MonthlyFinanceSummary } from '@/hooks/useFinance'
 
-const G = {
-    glass: '#FFFFFF',
-    glassBorder: '#E7ECF3',
-    accent: '#12B76A',
-    accentDim: 'rgba(18,183,106,0.12)',
-    red: '#F04438',
-    redDim: 'rgba(240,68,56,0.12)',
-    t1: '#0B1220',
-    t2: 'var(--ink-3)',
-    t3: 'var(--ink-4)',
-}
+import { formatMoney } from './formatMoney'
 
-const fmtMoney = (n: number) => (n || 0).toLocaleString('vi-VN') + 'đ'
+const fmtMoney = formatMoney
+// Compact amount for labels: 1.200.000 -> 1,2tr, 350.000 -> 350k
+const fmtShort = (n: number) =>
+    n >= 1_000_000 ? `${+(n / 1_000_000).toFixed(1)}tr` : n >= 1000 ? `${Math.round(n / 1000)}k` : `${n}`
 
 const monthLabel = (ym: string) => {
     const [, m] = ym.split('-')
@@ -31,35 +24,43 @@ export default function MonthlyFundChart({ data }: MonthlyFundChartProps) {
     const barMaxHeight = 120
 
     return (
-        <div style={{ background: G.glass, border: `1px solid ${G.glassBorder}`, borderRadius: '20px', padding: '20px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '16px' }}>
-                <p style={{ fontSize: '13px', fontWeight: 600, color: G.t2, textTransform: 'uppercase', letterSpacing: '0.08em', margin: 0 }}>
-                    Thu chi theo tháng
-                </p>
-                <div style={{ display: 'flex', gap: '12px', fontSize: '12px', color: G.t3 }}>
-                    <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: G.accent, marginRight: 4 }} />Thu</span>
-                    <span><span style={{ display: 'inline-block', width: 8, height: 8, borderRadius: 2, background: G.red, marginRight: 4 }} />Chi</span>
+        <div className="card pad">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16, gap: 8, flexWrap: 'wrap' }}>
+                <div className="eyebrow">Thu chi theo tháng</div>
+                <div style={{ display: 'flex', gap: 12, fontSize: 12, color: 'var(--ink-2)', fontWeight: 600 }}>
+                    <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: 'var(--success)', marginRight: 4 }} />Thu</span>
+                    <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, background: 'var(--danger)', marginRight: 4 }} />Chi</span>
                 </div>
             </div>
 
             {data.length === 0 ? (
-                <p style={{ fontSize: '13px', color: G.t3, textAlign: 'center', padding: '20px 0' }}>Chưa có dữ liệu</p>
+                <p style={{ fontSize: 13, color: 'var(--ink-3)', textAlign: 'center', padding: '20px 0' }}>Chưa có dữ liệu</p>
             ) : (
-                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '10px', height: barMaxHeight + 30 }}>
-                    {data.map(d => {
-                        const incomeH = Math.max(2, Math.round(((d.income || 0) / maxValue) * barMaxHeight))
-                        const expenseH = Math.max(2, Math.round(((d.expense || 0) / maxValue) * barMaxHeight))
-                        return (
-                            <div key={d.month} style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '6px' }}>
-                                <div style={{ display: 'flex', alignItems: 'flex-end', gap: '3px', height: barMaxHeight }} title={`Thu ${fmtMoney(d.income)} · Chi ${fmtMoney(d.expense)}`}>
-                                    <div style={{ width: '9px', height: `${incomeH}px`, borderRadius: '3px 3px 0 0', background: G.accent }} />
-                                    <div style={{ width: '9px', height: `${expenseH}px`, borderRadius: '3px 3px 0 0', background: G.red }} />
+                <>
+                    <div style={{ fontSize: 12, color: 'var(--ink-3)', marginBottom: 4 }}>Cao nhất: {fmtShort(maxValue)}</div>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 10, borderBottom: '1px solid var(--line)' }}>
+                        {data.map(d => {
+                            const incomeH = Math.max(2, Math.round(((d.income || 0) / maxValue) * barMaxHeight))
+                            const expenseH = Math.max(2, Math.round(((d.expense || 0) / maxValue) * barMaxHeight))
+                            return (
+                                <div key={d.month} style={{ flex: '1 1 0', maxWidth: 72, minWidth: 0, display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 3, height: barMaxHeight }}
+                                    title={`${monthLabel(d.month)}: Thu ${fmtMoney(d.income)} · Chi ${fmtMoney(d.expense)}`}>
+                                    <div style={{ width: 14, height: incomeH, borderRadius: '3px 3px 0 0', background: 'var(--success)' }} />
+                                    <div style={{ width: 14, height: expenseH, borderRadius: '3px 3px 0 0', background: 'var(--danger)' }} />
                                 </div>
-                                <span style={{ fontSize: '12px', color: G.t3, fontWeight: 600 }}>{monthLabel(d.month)}</span>
+                            )
+                        })}
+                    </div>
+                    <div style={{ display: 'flex', justifyContent: 'center', gap: 10, marginTop: 6 }}>
+                        {data.map(d => (
+                            <div key={d.month} style={{ flex: '1 1 0', maxWidth: 72, minWidth: 0, textAlign: 'center', lineHeight: 1.35 }}>
+                                <div style={{ fontSize: 12, color: 'var(--ink-2)', fontWeight: 700 }}>{monthLabel(d.month)}</div>
+                                <div style={{ fontSize: 12, color: 'var(--brand-700)', fontWeight: 600 }}>+{fmtShort(d.income || 0)}</div>
+                                <div style={{ fontSize: 12, color: 'var(--danger)', fontWeight: 600 }}>-{fmtShort(d.expense || 0)}</div>
                             </div>
-                        )
-                    })}
-                </div>
+                        ))}
+                    </div>
+                </>
             )}
         </div>
     )
