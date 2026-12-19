@@ -19,7 +19,7 @@ export default function FinancePage() {
     const router = useRouter()
     const { user, team, role, isLoading: authLoading } = useAuth()
     const { toast } = useToast()
-    const { listCalendarNotes, setCalendarNote, listTransactions, getFinanceBalance, getMonthlySummary, getPendingApprovals, approveTransaction, rejectTransaction, submitTransaction } = useFinance()
+    const { listCalendarNotes, setCalendarNote, listTransactions, getFinanceBalance, getMonthlySummary, getPendingApprovals, approveTransaction, rejectTransaction, submitTransaction, updateTransaction } = useFinance()
     const isManager = role === 'manager' || role === 'co_manager' || role === 'owner'
 
     const [transactions, setTransactions] = useState<Transaction[]>([])
@@ -31,6 +31,7 @@ export default function FinancePage() {
     const [formDate, setFormDate] = useState<string | undefined>(undefined)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [approveModal, setApproveModal] = useState<Approval | null>(null)
+    const [editModal, setEditModal] = useState<Approval | null>(null)
     const [showSettings, setShowSettings] = useState(false)
     const [rejectModal, setRejectModal] = useState<{ id: string } | null>(null)
     const [rejectReason, setRejectReason] = useState('')
@@ -98,6 +99,20 @@ export default function FinancePage() {
             setApprovals(app); setBalance(bal)
         } catch (e: any) { toast(e?.message || 'Lỗi', 'error') }
         finally { setProcessingId(null) }
+    }
+
+    // Edit a pending expense report, then refresh the queue and the recent list
+    const handleEditSubmit = async (data: TransactionFormData) => {
+        if (!editModal) return
+        try {
+            await updateTransaction(editModal.id, data)
+            toast('Đã cập nhật khoản chi', 'success')
+            setEditModal(null)
+            setApprovals(await getPendingApprovals())
+        } catch (e: any) {
+            toast(e?.message || 'Không thể cập nhật khoản chi', 'error')
+            throw e
+        }
     }
 
     const handleRejectConfirm = async () => {
@@ -170,8 +185,9 @@ export default function FinancePage() {
                                 {a.transaction_type === 'income' ? '+' : '-'}{fmtMoney(a.amount)}
                             </b>
                         </div>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8 }}>
                             <button className="btn btn-primary btn-sm" disabled={processingId === a.id} onClick={() => setApproveModal(a)}>Duyệt</button>
+                            <button className="btn btn-ghost btn-sm" disabled={processingId === a.id} onClick={() => setEditModal(a)}>Sửa</button>
                             <button className="btn btn-ghost btn-sm" style={{ color: 'var(--danger)' }} disabled={processingId === a.id} onClick={() => { setRejectModal({ id: a.id }); setRejectReason('') }}>Từ chối</button>
                         </div>
                     </div>
@@ -278,6 +294,21 @@ export default function FinancePage() {
             </Modal>
 
             {/* Approve confirmation: show the amount before approving */}
+            <Modal open={!!editModal} onClose={() => setEditModal(null)} title="Sửa khoản chi" variant="sheet">
+                {editModal && (
+                    <TransactionForm
+                        initial={{
+                            description: editModal.description || '',
+                            amount: Number(editModal.amount),
+                            transaction_date: editModal.transaction_date,
+                        }}
+                        submitLabel="Lưu thay đổi"
+                        onSubmit={handleEditSubmit}
+                        onCancel={() => setEditModal(null)}
+                    />
+                )}
+            </Modal>
+
             <Modal open={!!approveModal} onClose={() => setApproveModal(null)} title="Duyệt khoản chi?" busy={!!processingId}>
                 {approveModal && (
                     <>
