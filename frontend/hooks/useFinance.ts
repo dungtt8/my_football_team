@@ -76,6 +76,7 @@ export interface UseFinanceReturn {
     listTransactions: (params?: Record<string, any>) => Promise<Transaction[]>
     getTransactionDetail: (id: string) => Promise<Transaction>
     submitTransaction: (data: any) => Promise<Transaction>
+    updateTransaction: (id: string, data: { description?: string; amount?: number; transaction_date?: string; bill_image_url?: string }) => Promise<Transaction>
     approveTransaction: (id: string) => Promise<Transaction>
     rejectTransaction: (id: string, reason: string) => Promise<Transaction>
     getPendingApprovals: (params?: Record<string, any>) => Promise<Approval[]>
@@ -135,6 +136,22 @@ export const useFinance = (): UseFinanceReturn => {
                 const error = err instanceof Error ? err : new Error('Failed to submit transaction')
                 setLocalError(error)
                 console.error('Error submitting transaction:', error)
+                throw error
+            }
+        },
+        [request]
+    )
+
+    // Edit a pending transaction (managers or the submitter)
+    const updateTransaction = useCallback(
+        async (id: string, data: { description?: string; amount?: number; transaction_date?: string; bill_image_url?: string }) => {
+            try {
+                setLocalError(null)
+                return await request<Transaction>(`/finance/transactions/${id}`, 'PATCH', data)
+            } catch (err) {
+                const error = err instanceof Error ? err : new Error('Failed to update transaction')
+                setLocalError(error)
+                console.error('Error updating transaction:', error)
                 throw error
             }
         },
@@ -314,6 +331,7 @@ export const useFinance = (): UseFinanceReturn => {
         listTransactions,
         getTransactionDetail,
         submitTransaction,
+        updateTransaction,
         approveTransaction,
         rejectTransaction,
         getPendingApprovals,

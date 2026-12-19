@@ -15,6 +15,9 @@ interface TransactionFormProps {
     onCancel?: () => void
     // Preselected expense date (YYYY-MM-DD), defaults to today
     initialDate?: string
+    // Edit mode: prefill values, hide category chips and keep the values after submit
+    initial?: { description: string; amount: number; transaction_date?: string; bill_image_url?: string | null }
+    submitLabel?: string
 }
 
 const G = {
@@ -46,15 +49,15 @@ const labelStyle: React.CSSProperties = {
     color: G.t3,
 }
 
-export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLoading = false, onCancel, initialDate }) => {
+export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLoading = false, onCancel, initialDate, initial, submitLabel }) => {
     // Local date (not UTC) so the default day is correct in Vietnam time
     const todayStr = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })()
 
     const [formData, setFormData] = useState({
-        description: '',
-        amount: '',
-        transaction_date: initialDate || todayStr,
-        bill_image_url: '',
+        description: initial?.description ?? '',
+        amount: initial ? String(initial.amount) : '',
+        transaction_date: initial?.transaction_date?.slice(0, 10) || initialDate || todayStr,
+        bill_image_url: initial?.bill_image_url ?? '',
         category: '',
     })
     const [errors, setErrors] = useState<{ description?: string; amount?: string }>({})
@@ -89,7 +92,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
                 transaction_date: formData.transaction_date || undefined,
                 bill_image_url: formData.bill_image_url || undefined,
             })
-            setFormData({ description: '', amount: '', transaction_date: initialDate || todayStr, bill_image_url: '', category: '' })
+            if (!initial) setFormData({ description: '', amount: '', transaction_date: initialDate || todayStr, bill_image_url: '', category: '' })
         } catch (err) {
             console.error('TransactionForm submit error:', err)
         } finally {
@@ -141,8 +144,8 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
                 )}
             </div>
 
-            {/* Danh mục */}
-            <div>
+            {/* Danh mục (only when creating; edit keeps the description as is) */}
+            {!initial && <div>
                 <label style={labelStyle}>Danh mục</label>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                     {CATEGORIES.map(cat => (
@@ -158,7 +161,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
                         </button>
                     ))}
                 </div>
-            </div>
+            </div>}
 
             {/* Mô tả */}
             <div>
@@ -219,7 +222,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
                 )}
                 <button type="submit" disabled={busy}
                     style={{ flex: 2, padding: '13px', borderRadius: '12px', border: 'none', background: busy ? 'rgba(245,166,35,0.4)' : G.orange, color: '#FFFFFF', fontWeight: 700, fontSize: '14px', cursor: busy ? 'default' : 'pointer', transition: 'all 0.2s' }}>
-                    {busy ? 'Đang gửi...' : '📤 Gửi báo cáo chi'}
+                    {busy ? 'Đang gửi...' : (submitLabel || '📤 Gửi báo cáo chi')}
                 </button>
             </div>
         </form>

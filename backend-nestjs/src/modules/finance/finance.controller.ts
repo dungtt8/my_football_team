@@ -14,6 +14,7 @@ import { FinanceClosingService } from './finance-closing.service';
 import { Roles } from '../../common/decorators/roles.decorator';
 import { CurrentUser, CurrentTeam } from '../../common/decorators/current-user.decorator';
 import {
+  AuthorizationError,
   ConflictError,
   NotFoundError,
   ValidationError,
@@ -142,6 +143,61 @@ export class FinanceController {
     const transaction = rows[0];
     if (!transaction) throw new NotFoundError('Transaction', id);
     return transaction;
+  }
+
+  /**
+   * Edit a pending transaction. Allowed for managers (co_manager/owner)
+   * and for the member who submitted it. Approved/rejected ones are locked.
+   */
+  @Patch('finance/transactions/:id')
+  @Roles('member', 'co_manager', 'owner')
+  async updateTransaction(
+    @Param('id') id: string,
+    @Body() body: any,
+    @CurrentUser() user: any,
+    @CurrentTeam() team: any,
+  ) {
+    const { amount, description, bill_image_url, transaction_date } = body;
+
+    const transaction = await this.prisma.fund_transactions.findFirst({
+      where: { id: bi(id), team_id: bi(team.id) },
+    });
+    if (!transaction) throw new NotFoundError('Transaction', id);
+
+    const isManager = ['co_manager', 'owner'].includes(user.role);
+    if (!isManager && String(transaction.submitted_by) !== String(user.id)) {
+      throw new AuthorizationError('Only managers or the submitter can edit this transaction');
+    }
+    if (transaction.status !== 'pending') {
+      throw new ConflictError('Only pending transactions can be edited');
+    }
+
+    const data: any = { updated_at: new Date() };
+    if (amount !== undefined) {
+      if (typeof amount !== 'number' || amount <= 0) {
+        throw new ValidationError('Amount must be a positive number');
+      }
+      data.amount = amount;
+    }
+    if (description !== undefined) {
+      if (typeof description !== 'string' || description.trim().length === 0) {
+        throw new ValidationError('Description is required');
+      }
+      data.description = description;
+    }
+    if (bill_image_url !== undefined) data.bill_image_url = bill_image_url || null;
+    if (transaction_date) data.transaction_date = new Date(transaction_date);
+
+    const updated = await this.prisma.fund_transactions.update({
+      where: { id: bi(id) },
+      data,
+    });
+    logger.info('Transaction updated', {
+      transaction_id: id,
+      team_id: team.id,
+      updated_by: user.id,
+    });
+    return updated;
   }
 
   @Patch('finance/transactions/:id/approve')

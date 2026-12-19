@@ -5,7 +5,8 @@ const {
   handleError,
   ValidationError,
   NotFoundError,
-  ConflictError
+  ConflictError,
+  AuthorizationError
 } = require('../services/errorService');
 const logger = require('../utils/logger');
 
@@ -161,6 +162,68 @@ const getTransaction = async (req, res) => {
     return handleError(error, req, res, {
       endpoint: '/finance/transactions/:id',
       method: 'GET'
+    });
+  }
+};
+
+/**
+ * Edit a pending transaction. Allowed for managers (co_manager/owner)
+ * and for the member who submitted it. Approved/rejected ones are locked.
+ * PATCH /finance/transactions/:id
+ * Body: { amount?, description?, bill_image_url?, transaction_date? }
+ */
+const updateTransaction = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { amount, description, bill_image_url, transaction_date } = req.body;
+    const teamId = req.team.id;
+
+    const transaction = await db('fund_transactions')
+      .where({ id, team_id: teamId })
+      .first();
+    if (!transaction) {
+      throw new NotFoundError('Transaction', id);
+    }
+
+    const isManager = ['co_manager', 'owner'].includes(req.user.role);
+    if (!isManager && String(transaction.submitted_by) !== String(req.user.id)) {
+      throw new AuthorizationError('Only managers or the submitter can edit this transaction');
+    }
+    if (transaction.status !== 'pending') {
+      throw new ConflictError('Only pending transactions can be edited');
+    }
+
+    const changes = { updated_at: new Date() };
+    if (amount !== undefined) {
+      if (typeof amount !== 'number' || amount <= 0) {
+        throw new ValidationError('Amount must be a positive number');
+      }
+      changes.amount = amount;
+    }
+    if (description !== undefined) {
+      if (typeof description !== 'string' || description.trim().length === 0) {
+        throw new ValidationError('Description is required');
+      }
+      changes.description = description;
+    }
+    if (bill_image_url !== undefined) changes.bill_image_url = bill_image_url || null;
+    if (transaction_date) changes.transaction_date = new Date(transaction_date);
+
+    const [updated] = await db('fund_transactions')
+      .where({ id, team_id: teamId })
+      .update(changes)
+      .returning('*');
+
+    logger.info('Transaction updated', {
+      transaction_id: id,
+      team_id: teamId,
+      updated_by: req.user.id
+    });
+    return res.json(updated);
+  } catch (error) {
+    return handleError(error, req, res, {
+      endpoint: '/finance/transactions/:id',
+      method: 'PATCH'
     });
   }
 };
@@ -733,6 +796,7 @@ module.exports = {
   submitTransaction,
   listTransactions,
   getTransaction,
+  updateTransaction,
   approveTransaction,
   rejectTransaction,
   getPendingApprovals,

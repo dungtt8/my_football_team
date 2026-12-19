@@ -6,20 +6,25 @@ import { useRouter, useParams } from 'next/navigation'
 import { useFinance, Transaction } from '@/hooks/useFinance'
 import { Button } from '@/components/Common/Button'
 import { Badge } from '@/components/Common/Badge'
+import { Modal } from '@/components/Common/Modal'
+import { TransactionForm, TransactionFormData } from '@/components/Finance/TransactionForm'
+import { useAuth } from '@/hooks/useAuth'
 
 export default function TransactionDetailPage() {
   const router = useRouter()
   const params = useParams()
   const id = params.id as string
 
-  const { getTransactionDetail, approveTransaction, rejectTransaction } =
+  const { getTransactionDetail, approveTransaction, rejectTransaction, updateTransaction } =
     useFinance()
+  const { user, role } = useAuth()
 
   const [transaction, setTransaction] = useState<Transaction | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showRejectForm, setShowRejectForm] = useState(false)
   const [rejectReason, setRejectReason] = useState('')
+  const [showEdit, setShowEdit] = useState(false)
 
   useEffect(() => {
     const fetchTransaction = async () => {
@@ -94,6 +99,23 @@ export default function TransactionDetailPage() {
     }
   }
 
+  // Managers can edit any pending report; members only their own
+  const canEdit =
+    transaction?.status === 'pending' &&
+    (role === 'owner' || role === 'co_manager' || String(transaction.submitted_by) === String(user?.id))
+
+  const handleEditSubmit = async (data: TransactionFormData) => {
+    if (!transaction) return
+    try {
+      await updateTransaction(transaction.id, data)
+      setTransaction(await getTransactionDetail(id))
+      setShowEdit(false)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Không thể cập nhật khoản chi')
+      throw err
+    }
+  }
+
   const statusLabel: Record<string, string> = { pending: 'Chờ duyệt', approved: 'Đã duyệt', rejected: 'Đã từ chối' }
 
   const backButton = (
@@ -135,9 +157,12 @@ export default function TransactionDetailPage() {
               Người gửi: {transaction.submitted_by_name || 'Không rõ'}
             </p>
           </div>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
           <Badge variant={getStatusVariant(transaction.status)}>
             {statusLabel[transaction.status] || transaction.status}
           </Badge>
+          {canEdit && <Button variant="secondary" size="sm" onClick={() => setShowEdit(true)}>Sửa</Button>}
+          </div>
         </div>
 
         <div className="card pad" style={{ background: 'var(--surface-2)', marginBottom: 16 }}>
@@ -209,6 +234,20 @@ export default function TransactionDetailPage() {
           )}
         </div>
       )}
+
+      <Modal open={showEdit} onClose={() => setShowEdit(false)} title="Sửa khoản chi" variant="sheet">
+        <TransactionForm
+          initial={{
+            description: transaction.description,
+            amount: Number(transaction.amount),
+            transaction_date: transaction.transaction_date,
+            bill_image_url: transaction.bill_image_url,
+          }}
+          submitLabel="Lưu thay đổi"
+          onSubmit={handleEditSubmit}
+          onCancel={() => setShowEdit(false)}
+        />
+      </Modal>
     </div>
   )
 }
