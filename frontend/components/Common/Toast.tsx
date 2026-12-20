@@ -1,6 +1,6 @@
 'use client'
 
-import React, { createContext, useContext, ReactNode, useCallback, useEffect, useState } from 'react'
+import React, { createContext, useContext, ReactNode, useCallback, useEffect, useRef, useState } from 'react'
 import { CheckCircle, XCircle, Info, WarningCircle, X } from 'phosphor-react'
 
 // ─── Types ─────────────────────────────────────────
@@ -26,92 +26,105 @@ interface ToastContextType {
 const ToastContext = createContext<ToastContextType | undefined>(undefined)
 
 // ─── Icons & Styles config ─────────────────────────
+const DEFAULT_TITLE: Record<Toast['type'], string> = {
+  success: 'Thành công',
+  error: 'Có lỗi xảy ra',
+  info: 'Thông báo',
+  warning: 'Lưu ý',
+}
+
+// Colors come from the shared design tokens in globals.css
 const toastConfig = {
-  success: {
-    icon: CheckCircle,
-    bg: 'bg-white border-emerald-200',
-    text: 'text-emerald-600',
-    progress: 'bg-emerald-500',
-  },
-  error: {
-    icon: XCircle,
-    bg: 'bg-white border-red-200',
-    text: 'text-red-600',
-    progress: 'bg-red-500',
-  },
-  info: {
-    icon: Info,
-    bg: 'bg-white border-blue-200',
-    text: 'text-blue-600',
-    progress: 'bg-blue-500',
-  },
-  warning: {
-    icon: WarningCircle,
-    bg: 'bg-white border-amber-200',
-    text: 'text-amber-600',
-    progress: 'bg-amber-500',
-  },
+  success: { icon: CheckCircle, color: 'var(--brand-600)', tint: 'var(--brand-050, #E8F7EF)' },
+  error: { icon: XCircle, color: 'var(--danger)', tint: 'var(--danger-050)' },
+  info: { icon: Info, color: 'var(--blue-ink)', tint: 'var(--blue-050)' },
+  warning: { icon: WarningCircle, color: 'var(--accent-ink)', tint: 'var(--accent-050)' },
 }
 
 // ─── Toast Item Component ──────────────────────────
 function ToastItem({ toast, onRemove }: { toast: Toast; onRemove: (id: string) => void }) {
   const config = toastConfig[toast.type]
   const Icon = config.icon
-  const [progress, setProgress] = useState(100)
-  const [visible, setVisible] = useState(false)
   const duration = toast.duration ?? 4000
+  const [visible, setVisible] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const remainingRef = useRef(duration)
 
-  // Fade/slide in on mount
+  // Slide in on mount
   useEffect(() => {
     const raf = requestAnimationFrame(() => setVisible(true))
     return () => cancelAnimationFrame(raf)
   }, [])
 
+  // Auto dismiss; pauses while hovered/touched and resumes with the time left
   useEffect(() => {
-    const start = Date.now()
-    const interval = setInterval(() => {
-      const elapsed = Date.now() - start
-      const remaining = Math.max(0, 100 - (elapsed / duration) * 100)
-      setProgress(remaining)
-      if (remaining <= 0) clearInterval(interval)
-    }, 16)
-    return () => clearInterval(interval)
-  }, [duration])
+    if (paused || duration <= 0) return
+    const startedAt = Date.now()
+    const timer = setTimeout(() => onRemove(toast.id), remainingRef.current)
+    return () => {
+      clearTimeout(timer)
+      remainingRef.current = Math.max(0, remainingRef.current - (Date.now() - startedAt))
+    }
+  }, [paused, duration, onRemove, toast.id])
 
   return (
     <div
-      className={`relative flex items-start gap-3 min-w-[320px] max-w-[420px]
-        px-4 py-3 rounded-xl border shadow-lg
-        ${config.bg} transition-all duration-300 ease-out
-        ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'}`}
+      role={toast.type === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onTouchStart={() => setPaused(true)}
+      onTouchEnd={() => setPaused(false)}
+      style={{
+        background: 'var(--surface)',
+        border: '1px solid var(--line)',
+        borderLeft: `4px solid ${config.color}`,
+        boxShadow: 'var(--shadow-medium)',
+        pointerEvents: 'auto',
+      }}
+      className={`relative flex items-start gap-3 w-full sm:w-[380px] overflow-hidden
+        pl-3 pr-2 py-3 rounded-2xl transition-all duration-300 ease-out
+        ${visible ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-3'}`}
     >
-      <Icon size={20} weight="fill" className={`mt-0.5 shrink-0 ${config.text}`} />
+      <span
+        className="shrink-0 grid place-items-center rounded-xl"
+        style={{ width: 36, height: 36, background: config.tint, color: config.color }}
+      >
+        <Icon size={20} weight="fill" aria-hidden />
+      </span>
 
-      <div className="flex-1 min-w-0">
-        {toast.title && (
-          <p className={`font-semibold text-sm ${config.text}`}>
-            {toast.title}
-          </p>
-        )}
-        <p className="text-sm text-slate-700 leading-relaxed">
+      <div className="flex-1 min-w-0 pt-0.5">
+        <p className="text-sm font-bold leading-tight" style={{ color: 'var(--ink)' }}>
+          {toast.title ?? DEFAULT_TITLE[toast.type]}
+        </p>
+        <p className="text-[13px] leading-snug mt-0.5 break-words" style={{ color: 'var(--ink-3)' }}>
           {toast.message}
         </p>
       </div>
 
       <button
         onClick={() => onRemove(toast.id)}
-        className="shrink-0 p-1 rounded-lg hover:bg-slate-100 transition-colors"
+        aria-label="Đóng thông báo"
+        className="shrink-0 grid place-items-center rounded-lg hover:bg-slate-100 transition-colors"
+        style={{ width: 32, height: 32 }}
       >
-        <X size={16} className="text-slate-400" />
+        <X size={16} style={{ color: 'var(--ink-4)' }} />
       </button>
 
-      {/* Progress bar */}
-      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-slate-100 rounded-b-xl overflow-hidden">
-        <div
-          className={`h-full ${config.progress}`}
-          style={{ width: `${progress}%` }}
+      {/* Countdown bar (CSS animation, pauses with hover) */}
+      {duration > 0 && (
+        <span
+          aria-hidden
+          className="absolute left-0 bottom-0 h-[3px]"
+          style={{
+            background: config.color,
+            opacity: 0.35,
+            width: '100%',
+            transformOrigin: 'left',
+            animation: `toast-countdown ${duration}ms linear forwards`,
+            animationPlayState: paused ? 'paused' : 'running',
+          }}
         />
-      </div>
+      )}
     </div>
   )
 }
@@ -139,19 +152,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
 
     setToasts((prev) => [...prev, toast])
-
-    if (toast.duration && toast.duration > 0) {
-      setTimeout(() => {
-        removeToast(id)
-      }, toast.duration)
-    }
   }, [removeToast])
 
   return (
     <ToastContext.Provider value={{ toasts, addToast, removeToast }}>
       {children}
 
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-3">
+      <style>{`@keyframes toast-countdown{from{transform:scaleX(1)}to{transform:scaleX(0)}}`}</style>
+      <div
+        aria-live="polite"
+        className="fixed inset-x-0 top-0 sm:left-auto sm:right-6 z-[100] flex flex-col items-center sm:items-end gap-2 px-3 sm:px-0 pointer-events-none"
+        style={{ paddingTop: 'calc(env(safe-area-inset-top, 0px) + 12px)' }}
+      >
         {toasts.map((toast) => (
           <ToastItem
             key={toast.id}

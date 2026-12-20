@@ -175,7 +175,7 @@ export default function HomePage() {
         try {
             await respondToCheckIn(activeCheckIn.id, value)
             setActiveCheckIn({ ...activeCheckIn, response: value })
-            toast(value === 'yes' ? '✅ Điểm danh thành công! 🎉' : '📋 Đã báo vắng buổi này', 'success')
+            toast(value === 'yes' ? 'Điểm danh thành công!' : 'Đã báo vắng buổi này', 'success')
         } catch (e: any) { toast(e?.message || 'Lỗi điểm danh', 'error') }
         finally { setCheckingIn(false) }
     }

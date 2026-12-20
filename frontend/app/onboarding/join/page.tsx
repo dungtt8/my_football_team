@@ -60,7 +60,7 @@ function JoinTeamFormContent() {
       if (!res.ok) throw new Error(data.error || 'Mã mời không hợp lệ')
 
       setAuthData(data.token, user, data.team, data.role)
-      toast(`Đã tham gia đội "${data.team.name}" 🎉`, 'success')
+      toast(`Đã tham gia đội "${data.team.name}"`, 'success')
       router.push('/app/home')
     } catch (e: any) {
       setError(e?.message || 'Lỗi tham gia đội')

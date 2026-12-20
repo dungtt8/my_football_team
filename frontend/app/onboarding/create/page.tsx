@@ -38,7 +38,7 @@ export default function CreateTeamPage() {
 
       // Update auth context with new team + owner role + all teams
       setAuthData(data.token, user!, data.team, 'owner', data.teams || [])
-      toast(`Đã tạo đội "${data.team.name}" 🎉`, 'success')
+      toast(`Đã tạo đội "${data.team.name}"`, 'success')
       router.push('/app/finance')
     } catch (e: any) {
       setError(e?.message || 'Lỗi tạo đội')
