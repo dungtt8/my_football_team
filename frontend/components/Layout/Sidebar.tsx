@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { House, CheckSquare, Trophy, CreditCard, CurrencyDollar, User, Users, Wrench, SignOut } from 'phosphor-react'
+import { CheckSquare, CreditCard, CurrencyDollar, House, SignOut, SoccerBall, Trophy, User, Users, Wrench } from 'phosphor-react'
 import { useAuth } from '@/hooks/useAuth'
 import { useCampaign } from '@/hooks/useCampaign'
 import { useFinance } from '@/hooks/useFinance'
@@ -137,7 +137,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ isOpen = true, onToggle }) => 
                     className="w-9 h-9 rounded-xl flex items-center justify-center"
                     style={{ background: 'linear-gradient(135deg, var(--brand), var(--brand-700))', boxShadow: 'var(--shadow-brand)', fontSize: '17px' }}
                 >
-                    ⚽
+                    <SoccerBall size={20} weight="fill" />
                 </div>
                 <div style={{ lineHeight: 1.25 }}>
                     <div style={{ fontFamily: 'var(--font-head)', fontWeight: 700, fontSize: '15px', color: '#fff' }}>

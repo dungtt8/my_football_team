@@ -1,5 +1,6 @@
 'use client'
 
+import { Gear } from 'phosphor-react'
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -135,7 +136,7 @@ export default function TeamMembersPage() {
                             (e.currentTarget as any).style.color = G.t2;
                         }}
                     >
-                        ⚙️ Cài đặt
+                        <Gear size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Cài đặt
                     </button>
                 )}
             </div>

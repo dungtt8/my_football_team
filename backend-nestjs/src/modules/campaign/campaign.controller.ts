@@ -480,6 +480,10 @@ export class CampaignController {
     const managerId = user.id;
     const teamId = team.id;
 
+    if (!rejection_reason || typeof rejection_reason !== 'string' || rejection_reason.trim().length === 0) {
+      throw new ValidationError('Rejection reason is required');
+    }
+
     const campaign = await this.prisma.campaigns.findFirst({
       where: { id: bi(id), team_id: bi(teamId) },
     });

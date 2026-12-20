@@ -1,5 +1,6 @@
 'use client'
 
+import { Trophy, CalendarBlank, CreditCard, Paperclip, SoccerBall, PersonSimpleRun, Clock, Check, Prohibit, Medal } from 'phosphor-react'
 import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
@@ -208,17 +209,17 @@ export default function HomePage() {
                 </div>
                 <div className="dgrid-3" style={{ marginBottom: 20 }}>
                     <div className="card pad">
-                        <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--brand-050)', color: 'var(--brand-600)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}>🏆</div>
+                        <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--brand-050)', color: 'var(--brand-600)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}><Trophy size={18} weight="fill" /></div>
                         <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26 }}>{stats?.total_points ?? '—'} <span style={{ fontFamily: 'var(--font-body)', fontWeight: 600, fontSize: 13, color: 'var(--brand-600)' }}>điểm</span></div>
                         <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Xếp hạng {stats?.rank ? `#${stats.rank}` : '—'}</div>
                     </div>
                     <div className="card pad">
-                        <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--blue-050)', color: 'var(--blue)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}>📅</div>
+                        <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: 'var(--blue-050)', color: 'var(--blue)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}><CalendarBlank size={18} weight="fill" /></div>
                         <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26 }}>{attendancePct != null ? `${attendancePct}%` : '—'}</div>
                         <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Chuyên cần{stats?.attended != null && stats?.total ? ` · ${stats.attended}/${stats.total} buổi` : ''}</div>
                     </div>
                     <div className="card pad" style={unpaid > 0 ? { border: '1.5px solid var(--danger)', background: 'linear-gradient(180deg,var(--danger-050),#fff)' } : undefined}>
-                        <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: unpaid > 0 ? 'var(--danger)' : 'var(--brand-050)', color: unpaid > 0 ? '#fff' : 'var(--brand-600)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}>💳</div>
+                        <div className="ic" style={{ width: 34, height: 34, borderRadius: 10, background: unpaid > 0 ? 'var(--danger)' : 'var(--brand-050)', color: unpaid > 0 ? '#fff' : 'var(--brand-600)', display: 'grid', placeItems: 'center', fontSize: 17, marginBottom: 10 }}><CreditCard size={18} weight="fill" /></div>
                         <div style={{ fontFamily: 'var(--font-head)', fontWeight: 800, fontSize: 26, color: unpaid > 0 ? 'var(--danger)' : undefined }}>{unpaid}</div>
                         <div style={{ fontSize: 12, color: 'var(--ink-3)', marginTop: 4, fontWeight: 600 }}>Khoản thu chưa đóng</div>
                     </div>
@@ -240,7 +241,7 @@ export default function HomePage() {
                                     <b className="amt-neg" style={{ fontSize: 18 }}>{fmtMoney(campaign.amount_per_member)}</b>
                                 </div>
                                 <div className="match-title" style={{ fontSize: 15 }}>{campaign.name}</div>
-                                {campaign.deadline && <div className="meta">⏰&nbsp;Hạn đóng: {new Date(campaign.deadline).toLocaleDateString('vi-VN')}</div>}
+                                {campaign.deadline && <div className="meta"><Clock size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Hạn đóng: {new Date(campaign.deadline).toLocaleDateString('vi-VN')}</div>}
                                 {qrCodeUrl && (
                                     <div style={{ textAlign: 'center', margin: '12px 0' }}>
                                         <img
@@ -265,7 +266,7 @@ export default function HomePage() {
                                     {bill?.preview ? (
                                         <img src={bill.preview} alt="Xem trước hoá đơn" style={{ width: '100%', maxHeight: 180, objectFit: 'contain' }} />
                                     ) : (
-                                        <span style={{ fontSize: 13, color: 'var(--ink-3)', padding: '24px 0' }}>📎 Chạm để chọn ảnh hoá đơn/chuyển khoản</span>
+                                        <span style={{ fontSize: 13, color: 'var(--ink-3)', padding: '24px 0' }}><Paperclip size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Chạm để chọn ảnh hoá đơn/chuyển khoản</span>
                                     )}
                                 </label>
                                 <input
@@ -301,15 +302,15 @@ export default function HomePage() {
                         <div className="checkin">
                             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                                 <span className="chip live"><span className="live-dot" />ĐANG MỞ</span>
-                                <span style={{ fontSize: 24 }}>{activeSession.session_type === 'match' ? '⚽' : '🏃'}</span>
+                                <span style={{ fontSize: 24 }}>{activeSession.session_type === 'match' ? <SoccerBall size={24} weight="fill" /> : <PersonSimpleRun size={24} weight="fill" />}</span>
                             </div>
                             <div className="match-title">
                                 {activeSession.session_type === 'match' ? 'Trận đấu' : 'Buổi tập'}
                                 {activeSession.location ? ` · ${activeSession.location}` : ''}
                             </div>
-                            <div className="meta">🕒&nbsp;{fmtSession(activeSession.session_date)}</div>
+                            <div className="meta"><Clock size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />{fmtSession(activeSession.session_date)}</div>
                             {activeSession.check_in_deadline && (
-                                <div className="deadline">⏰&nbsp;Hạn điểm danh: {new Date(activeSession.check_in_deadline).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
+                                <div className="deadline"><Clock size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Hạn điểm danh: {new Date(activeSession.check_in_deadline).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}</div>
                             )}
                             {response === 'yes' && (
                                 <>
@@ -326,7 +327,7 @@ export default function HomePage() {
                                     <p style={{ textAlign: 'center', color: 'var(--ink-3)', fontWeight: 700, fontSize: 14, marginTop: 15 }}>Bạn đã báo vắng buổi này</p>
                                     {!isDeadlinePassed && (
                                         <button className="btn btn-primary btn-block" style={{ marginTop: 8, opacity: checkingIn ? 0.6 : 1 }} disabled={checkingIn} onClick={() => handleRespond('yes')}>
-                                            ✓ Đổi thành có mặt
+                                            <Check size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Đổi thành có mặt
                                         </button>
                                     )}
                                 </>
@@ -334,7 +335,7 @@ export default function HomePage() {
                             {response === null && !isDeadlinePassed && (
                                 <div style={{ display: 'flex', gap: 10, marginTop: 15 }}>
                                     <button className="btn btn-primary" style={{ flex: 1, padding: 15, opacity: checkingIn ? 0.6 : 1 }} disabled={checkingIn} onClick={() => handleRespond('yes')}>
-                                        {checkingIn ? 'Đang xử lý...' : '✓ Điểm danh ngay'}
+                                        {checkingIn ? 'Đang xử lý...' : <><Check size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Điểm danh ngay</>}
                                     </button>
                                     <button className="btn btn-ghost" style={{ padding: '15px 18px', opacity: checkingIn ? 0.6 : 1 }} disabled={checkingIn} onClick={() => handleRespond('no')}>
                                         Vắng mặt
@@ -342,7 +343,7 @@ export default function HomePage() {
                                 </div>
                             )}
                             {isDeadlinePassed && response === null && (
-                                <p style={{ textAlign: 'center', color: 'var(--danger)', fontWeight: 600, fontSize: 13, marginTop: 15 }}>⛔ Đã hết hạn điểm danh</p>
+                                <p style={{ textAlign: 'center', color: 'var(--danger)', fontWeight: 600, fontSize: 13, marginTop: 15 }}><Prohibit size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Đã hết hạn điểm danh</p>
                             )}
                         </div>
                     )}
@@ -352,17 +353,17 @@ export default function HomePage() {
                         <div className="sec-title" style={{ marginBottom: 12 }}>Truy cập nhanh</div>
                         <div className="tiles">
                             <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/campaigns')}>
-                                <div className="ic" style={{ background: 'var(--danger-050)', color: 'var(--danger)' }}>💳</div>
+                                <div className="ic" style={{ background: 'var(--danger-050)', color: 'var(--danger)' }}><CreditCard size={20} weight="fill" /></div>
                                 <div className="n" style={{ fontSize: 16 }}>{unpaid} khoản</div>
                                 <div className="l">Chưa đóng</div>
                             </div>
                             <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance/leaderboard')}>
-                                <div className="ic" style={{ background: '#FEF6E7', color: 'var(--gold)' }}>🏆</div>
+                                <div className="ic" style={{ background: '#FEF6E7', color: 'var(--gold)' }}><Trophy size={20} weight="fill" /></div>
                                 <div className="n" style={{ fontSize: 16 }}>{stats?.rank ? `Hạng ${stats.rank}` : '—'}</div>
                                 <div className="l">BXH đội</div>
                             </div>
                             <div role="button" tabIndex={0} className="tile" style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance')}>
-                                <div className="ic" style={{ background: 'var(--brand-050)', color: 'var(--brand-600)' }}>📅</div>
+                                <div className="ic" style={{ background: 'var(--brand-050)', color: 'var(--brand-600)' }}><CalendarBlank size={20} weight="fill" /></div>
                                 <div className="n" style={{ fontSize: 16 }}>{weekCount} buổi</div>
                                 <div className="l">Tuần này</div>
                             </div>
@@ -378,7 +379,7 @@ export default function HomePage() {
                             {upcoming.map(s => (
                                 <div className="row" key={s.id} role="button" tabIndex={0} style={{ cursor: 'pointer' }} onClick={() => router.push('/app/attendance')}>
                                     <div className="lead" style={{ background: s.session_type === 'match' ? 'var(--blue-050)' : 'var(--brand-050)' }}>
-                                        {s.session_type === 'match' ? '⚽' : '🏃'}
+                                        {s.session_type === 'match' ? <SoccerBall size={20} weight="fill" /> : <PersonSimpleRun size={20} weight="fill" />}
                                     </div>
                                     <div className="rc">
                                         <b>{s.session_type === 'match' ? 'Trận đấu' : 'Buổi tập'}{s.location ? ` · ${s.location}` : ''}</b>
@@ -399,12 +400,12 @@ export default function HomePage() {
                         </div>
                         {leaderboard.slice(0, 3).map((e, i) => {
                             const isMe = String(e.user_id || e.userId) === String(user?.id)
-                            const medal = ['🥇', '🥈', '🥉'][i] || ''
+                            const medalColor = ['#F5A623', '#98A2B3', '#B7791F'][i]
                             return (
                                 <div className={`lb-row${isMe ? ' me' : ''}`} key={e.user_id || e.userId || i}>
                                     <div className={`rank${i < 3 ? ' top' : ''}`}>{i + 1}</div>
                                     <div className="rc" style={{ flex: 1 }}>
-                                        <b style={{ fontSize: 13 }}>{medal} {e.full_name || e.userName || 'Thành viên'}{isMe ? ' (Bạn)' : ''}</b>
+                                        <b style={{ fontSize: 13 }}>{medalColor && <Medal size={16} weight="fill" color={medalColor} style={{ verticalAlign: '-3px', marginRight: 4 }} />}{e.full_name || e.userName || 'Thành viên'}{isMe ? ' (Bạn)' : ''}</b>
                                     </div>
                                     <b className="amt-pos">{e.total_points ?? e.points ?? 0}</b>
                                 </div>

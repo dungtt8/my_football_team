@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
-import { List, CaretLeft, CaretRight, ArrowsDownUp } from 'phosphor-react'
+import { ArrowsDownUp, CaretLeft, CaretRight, List, SoccerBall } from 'phosphor-react'
 import { useAuthContext } from '@/contexts/AuthContext'
 import TeamSwitcher from '@/components/Common/TeamSwitcher'
 
@@ -78,7 +78,7 @@ export const AppHeader: React.FC<AppHeaderProps> = ({
                                 fontSize: '17px',
                             }}
                         >
-                            ⚽
+                            <SoccerBall size={20} weight="fill" />
                         </div>
                         {/* Team name is shown in the team switcher on mobile */}
                         <span

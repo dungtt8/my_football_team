@@ -7,7 +7,7 @@ import { useProfile } from '@/hooks/useProfile'
 import { useToast } from '@/hooks/useToast'
 import { useApi } from '@/hooks/useApi'
 import { PasswordChangeModal } from '@/components/Common/PasswordChangeModal'
-import { ArrowLeft } from 'phosphor-react'
+import { ArrowLeft, Lock } from 'phosphor-react'
 
 const G = {
     bg: '#FFFFFF',
@@ -418,7 +418,7 @@ export default function SettingsPage() {
                         textAlign: 'left',
                     }}
                 >
-                    🔐 Đổi mật khẩu
+                    <Lock size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Đổi mật khẩu
                 </button>
             </div>
 

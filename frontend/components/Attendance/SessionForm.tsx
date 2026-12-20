@@ -1,5 +1,6 @@
 'use client'
 
+import { PersonSimpleRun, SoccerBall } from 'phosphor-react'
 import React, { useState } from 'react'
 
 export interface SessionFormData {
@@ -120,7 +121,9 @@ export const SessionForm: React.FC<SessionFormProps> = ({ onSubmit, isLoading = 
                                     fontWeight: selected ? 700 : 500, fontSize: '14px',
                                     transition: 'all 0.15s',
                                 }}>
-                                {type === 'training' ? '🏃 Tập luyện' : '⚽ Thi đấu'}
+                                {type === 'training'
+                                    ? <><PersonSimpleRun size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Tập luyện</>
+                                    : <><SoccerBall size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Thi đấu</>}
                             </button>
                         )
                     })}

@@ -6,6 +6,8 @@ import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
 import { Modal } from '@/components/Common/Modal'
 import { Viewport } from '@/components/Common/Viewport'
+import { usePendingAdminCount } from '@/hooks/usePendingAdminCount'
+import { User, ListChecks, Wallet, ShieldCheck, Users } from 'phosphor-react'
 
 const ROLE_LABELS: Record<string, string> = {
     member: 'Thành viên', co_manager: 'Phó quản lý', manager: 'Quản lý', owner: 'Chủ đội',
@@ -99,12 +101,13 @@ export default function MenuPage() {
     }
 
     const isManager = role === 'owner' || role === 'manager' || role === 'co_manager'
-    const menuItems: { label: string; sub?: string; icon: string; action: () => void }[] = [
-        { label: 'Thông tin cá nhân', sub: 'Tên, số áo, vị trí', icon: '👤', action: () => router.push('/app/menu/settings') },
-        { label: 'Lịch sử điểm danh', sub: 'Buổi tập, trận đấu', icon: '📋', action: () => router.push('/app/attendance/history') },
-        { label: 'Lịch sử chi tiêu', sub: 'Đóng quỹ, thu chi', icon: '💰', action: () => router.push('/app/finance') },
-        ...(isManager ? [{ label: 'Duyệt & quản lý', sub: 'Duyệt thanh toán, thành viên chờ', icon: '🛡️', action: () => router.push('/app/admin') }] : []),
-        ...(role === 'owner' ? [{ label: 'Quản lý thành viên', sub: 'Duyệt, phân quyền', icon: '👥', action: () => router.push('/app/team') }] : []),
+    const pendingAdmin = usePendingAdminCount(isManager)
+    const menuItems: { label: string; sub?: string; icon: React.ReactNode; badge?: number; action: () => void }[] = [
+        { label: 'Thông tin cá nhân', sub: 'Tên, số áo, vị trí', icon: <User size={20} weight="bold" />, action: () => router.push('/app/menu/settings') },
+        { label: 'Lịch sử điểm danh', sub: 'Buổi tập, trận đấu', icon: <ListChecks size={20} weight="bold" />, action: () => router.push('/app/attendance/history') },
+        { label: 'Lịch sử chi tiêu', sub: 'Đóng quỹ, thu chi', icon: <Wallet size={20} weight="bold" />, action: () => router.push('/app/finance') },
+        ...(isManager ? [{ label: 'Duyệt & quản lý', sub: 'Duyệt thanh toán, thành viên chờ', icon: <ShieldCheck size={20} weight="bold" />, badge: pendingAdmin, action: () => router.push('/app/admin') }] : []),
+        ...(role === 'owner' ? [{ label: 'Quản lý thành viên', sub: 'Duyệt, phân quyền', icon: <Users size={20} weight="bold" />, action: () => router.push('/app/team') }] : []),
     ]
 
     // ---- Reusable pieces ----
@@ -305,6 +308,7 @@ export default function MenuPage() {
                 >
                     <div className="lead" style={{ background: 'var(--surface-2)' }}>{item.icon}</div>
                     <div className="rc"><b>{item.label}</b>{item.sub && <small>{item.sub}</small>}</div>
+                    {!!item.badge && <span className="badge pend">{item.badge}</span>}
                     <span style={{ color: 'var(--ink-4)' }}>›</span>
                 </div>
             ))}

@@ -50,6 +50,7 @@ export default function AdminPage() {
     const [loaded, setLoaded] = useState(false)
     // Confirmation step for destructive actions (reject / exempt)
     const [confirm, setConfirm] = useState<{ kind: 'exempt' | 'reject'; campaignId: string; userId: string; key: string; name: string } | null>(null)
+    const [rejectReason, setRejectReason] = useState('')
 
     // Members who confirmed a campaign payment and are waiting for a
     // co-manager/owner to approve it (campaign_assignments.status = 'pending_approval').
@@ -124,10 +125,10 @@ export default function AdminPage() {
         }
     }
 
-    const handleCampaignReject = async (campaignId: string, userId: string, key: string) => {
+    const handleCampaignReject = async (campaignId: string, userId: string, key: string, reason: string) => {
         setCampaignBusy(key)
         try {
-            await coManagerReject(campaignId, userId)
+            await coManagerReject(campaignId, userId, reason)
             setCampaignPending((prev) => prev.filter((p) => `${p.campaign.id}:${p.assignment.user_id}` !== key))
             toast('Đã từ chối', 'success')
         } catch (e: any) {
@@ -270,18 +271,26 @@ export default function AdminPage() {
             </div>
 
             {/* Confirm exempt / reject */}
-            <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.kind === 'reject' ? 'Từ chối khoản đóng?' : 'Miễn khoản này?'} busy={!!campaignBusy}>
+            <Modal open={!!confirm} onClose={() => { setConfirm(null); setRejectReason('') }} title={confirm?.kind === 'reject' ? 'Từ chối khoản đóng?' : 'Miễn khoản này?'} busy={!!campaignBusy}>
                 <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 16 }}>
                     {confirm?.kind === 'reject' ? `Từ chối khoản đóng của ${confirm?.name}.` : `${confirm?.name} sẽ được miễn đóng khoản này.`}
                 </p>
+                {confirm?.kind === 'reject' && (
+                    <>
+                        <label htmlFor="campaign-reject-reason" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 6 }}>Lý do từ chối</label>
+                        <textarea id="campaign-reject-reason" value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={3} placeholder="Nhập lý do..."
+                            style={{ width: '100%', padding: 12, borderRadius: 12, border: '1.5px solid var(--line)', background: 'var(--surface-2)', resize: 'none', marginBottom: 16 }} />
+                    </>
+                )}
                 <div style={{ display: 'flex', gap: 10 }}>
-                    <button className="btn btn-ghost" style={{ flex: 1 }} disabled={!!campaignBusy} onClick={() => setConfirm(null)}>Huỷ</button>
-                    <button className={confirm?.kind === 'reject' ? 'btn btn-danger' : 'btn btn-primary'} style={{ flex: 1 }} disabled={!!campaignBusy}
+                    <button className="btn btn-ghost" style={{ flex: 1 }} disabled={!!campaignBusy} onClick={() => { setConfirm(null); setRejectReason('') }}>Huỷ</button>
+                    <button className={confirm?.kind === 'reject' ? 'btn btn-danger' : 'btn btn-primary'} style={{ flex: 1 }} disabled={!!campaignBusy || (confirm?.kind === 'reject' && !rejectReason.trim())}
                         onClick={async () => {
                             const c = confirm!
-                            if (c.kind === 'reject') await handleCampaignReject(c.campaignId, c.userId, c.key)
+                            if (c.kind === 'reject') await handleCampaignReject(c.campaignId, c.userId, c.key, rejectReason.trim())
                             else await handleCampaignExempt(c.campaignId, c.userId, c.key)
                             setConfirm(null)
+                            setRejectReason('')
                         }}>
                         {campaignBusy ? 'Đang xử lý...' : confirm?.kind === 'reject' ? 'Từ chối' : 'Miễn'}
                     </button>

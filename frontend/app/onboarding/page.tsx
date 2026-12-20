@@ -2,7 +2,7 @@
 
 import React from 'react'
 import { useRouter } from 'next/navigation'
-import { SoccerBall, LinkSimple } from 'phosphor-react'
+import { LinkSimple, SoccerBall } from 'phosphor-react'
 
 const G = {
   glass: '#FFFFFF', glassBorder: '#E7ECF3',
@@ -21,7 +21,7 @@ export default function OnboardingPage() {
       <div style={{ width: '100%', maxWidth: '400px', position: 'relative', zIndex: 1 }}>
         {/* Logo */}
         <div style={{ textAlign: 'center', marginBottom: '48px' }}>
-          <div style={{ width: '72px', height: '72px', borderRadius: '20px', background: 'var(--brand-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px', margin: '0 auto 20px', boxShadow: '0 0 40px rgba(18,183,106,0.3)' }}>⚽</div>
+          <div style={{ width: '72px', height: '72px', borderRadius: '20px', background: 'var(--brand-gradient)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '36px', margin: '0 auto 20px', boxShadow: '0 0 40px rgba(18,183,106,0.3)', color: '#fff' }}><SoccerBall size={36} weight="fill" /></div>
           <h1 style={{ fontSize: '28px', fontWeight: 800, fontFamily: 'var(--font-head)', color: G.t1, margin: '0 0 8px' }}>Chào mừng!</h1>
           <p style={{ fontSize: '15px', color: G.t2, margin: 0 }}>Bạn chưa có đội bóng nào.<br />Hãy tạo mới hoặc tham gia đội có sẵn.</p>
         </div>

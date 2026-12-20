@@ -2,6 +2,7 @@
 
 import React, { useRef } from 'react'
 import { useDialog } from '@/components/Common/Modal'
+import { usePendingAdminCount } from '@/hooks/usePendingAdminCount'
 import {
   ChartLine,
   CurrencyDollar,
@@ -59,6 +60,7 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
   useDialog(isOpen, onClose, panelRef)
   const isManager = ['owner', 'manager', 'co_manager'].includes(user?.role || '')
   const items = isManager ? [...MENU_ITEMS, ADMIN_ITEM] : MENU_ITEMS
+  const pendingAdmin = usePendingAdminCount(isManager && isOpen)
 
   const handleNavigate = (path: string) => {
     onNavigate?.(path)
@@ -153,7 +155,8 @@ export const MenuDrawer: React.FC<MenuDrawerProps> = ({
                 onMouseLeave={(e) => { e.currentTarget.style.background = 'transparent'; e.currentTarget.style.color = 'var(--ink-2)' }}
               >
                 <span style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>{item.icon}</span>
-                <span>{item.label}</span>
+                <span style={{ flex: 1, textAlign: 'left' }}>{item.label}</span>
+                {item.id === 'admin' && pendingAdmin > 0 && <span className="badge pend">{pendingAdmin}</span>}
               </button>
             ))}
           </nav>

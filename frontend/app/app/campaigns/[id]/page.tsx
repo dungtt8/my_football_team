@@ -58,7 +58,8 @@ export default function CampaignDetailPage() {
     // collect the same amount from every member).
     const [approveAmounts, setApproveAmounts] = useState<Record<string, string>>({})
     // Confirmation step for destructive actions (reject / exempt)
-    const [confirm, setConfirm] = useState<{ title: string; text: string; label: string; danger?: boolean; run: () => Promise<unknown>; done: string } | null>(null)
+    const [confirm, setConfirm] = useState<{ title: string; text: string; label: string; danger?: boolean; askReason?: boolean; run: (reason: string) => Promise<unknown>; done: string } | null>(null)
+    const [rejectReason, setRejectReason] = useState('')
 
     useEffect(() => {
         if (authLoading) return
@@ -443,7 +444,7 @@ export default function CampaignDetailPage() {
                                                 className="btn btn-primary btn-sm" style={{ padding: '10px 6px' }}>Duyệt</button>
                                             <button disabled={isActing} onClick={() => setConfirm({ title: 'Miễn khoản này?', text: `${a.full_name || 'Thành viên'} sẽ được miễn đóng khoản này.`, label: 'Miễn', run: () => coManagerExempt(id, a.user_id), done: 'Đã miễn' })}
                                                 className="btn btn-ghost btn-sm" style={{ padding: '10px 6px' }}>Miễn</button>
-                                            <button disabled={isActing} onClick={() => setConfirm({ title: 'Từ chối khoản đóng?', text: `Từ chối khoản đóng của ${a.full_name || 'thành viên'}.`, label: 'Từ chối', danger: true, run: () => coManagerReject(id, a.user_id), done: 'Đã từ chối' })}
+                                            <button disabled={isActing} onClick={() => setConfirm({ title: 'Từ chối khoản đóng?', text: `Từ chối khoản đóng của ${a.full_name || 'thành viên'}.`, label: 'Từ chối', danger: true, askReason: true, run: (reason) => coManagerReject(id, a.user_id, reason), done: 'Đã từ chối' })}
                                                 className="btn btn-ghost btn-sm" style={{ padding: '10px 6px', color: 'var(--danger)' }}>Từ chối</button>
                                         </div>
                                     </div>
@@ -519,10 +520,17 @@ export default function CampaignDetailPage() {
             {/* Confirm reject / exempt */}
             <Modal open={!!confirm} onClose={() => setConfirm(null)} title={confirm?.title || ''} busy={isActing}>
                 <p style={{ fontSize: 14, color: 'var(--ink-3)', marginBottom: 16 }}>{confirm?.text}</p>
+                {confirm?.askReason && (
+                    <>
+                        <label htmlFor="reject-reason" style={{ display: 'block', fontSize: 13, fontWeight: 600, color: 'var(--ink-3)', marginBottom: 6 }}>Lý do từ chối</label>
+                        <textarea id="reject-reason" value={rejectReason} onChange={e => setRejectReason(e.target.value)} rows={3} placeholder="Nhập lý do..."
+                            style={{ width: '100%', padding: 12, borderRadius: 12, border: '1.5px solid var(--line)', background: 'var(--surface-2)', resize: 'none', marginBottom: 16 }} />
+                    </>
+                )}
                 <div style={{ display: 'flex', gap: 10 }}>
-                    <button className="btn btn-ghost" style={{ flex: 1 }} disabled={isActing} onClick={() => setConfirm(null)}>Huỷ</button>
-                    <button className={confirm?.danger ? 'btn btn-danger' : 'btn btn-primary'} style={{ flex: 1 }} disabled={isActing}
-                        onClick={async () => { const c = confirm!; await act(c.run, c.done); setConfirm(null) }}>
+                    <button className="btn btn-ghost" style={{ flex: 1 }} disabled={isActing} onClick={() => { setConfirm(null); setRejectReason('') }}>Huỷ</button>
+                    <button className={confirm?.danger ? 'btn btn-danger' : 'btn btn-primary'} style={{ flex: 1 }} disabled={isActing || (!!confirm?.askReason && !rejectReason.trim())}
+                        onClick={async () => { const c = confirm!; const reason = rejectReason.trim(); await act(() => c.run(reason), c.done); setConfirm(null); setRejectReason('') }}>
                         {isActing ? 'Đang xử lý...' : confirm?.label}
                     </button>
                 </div>

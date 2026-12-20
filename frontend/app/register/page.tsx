@@ -3,7 +3,7 @@
 import React, { useState, useEffect, Suspense } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { Eye, EyeSlash } from 'phosphor-react'
+import { Eye, EyeSlash, SoccerBall } from 'phosphor-react'
 import { useAuth } from '@/hooks/useAuth'
 
 function RegisterFormContent() {
@@ -105,7 +105,7 @@ function RegisterFormContent() {
             <div className="card relative z-10 w-full" style={{ maxWidth: '420px', padding: '40px 32px' }}>
                 {/* Logo */}
                 <div className="flex flex-col items-center text-center" style={{ marginBottom: '36px' }}>
-                    <div className="crest flex items-center justify-center" style={{ width: '56px', height: '56px', fontSize: '1.5rem', marginBottom: '16px' }}>⚽</div>
+                    <div className="crest flex items-center justify-center" style={{ width: '56px', height: '56px', fontSize: '1.5rem', marginBottom: '16px' }}><SoccerBall size={28} weight="fill" /></div>
                     <span className="text-sm font-bold" style={{ color: 'var(--ink)', fontFamily: 'var(--font-head)' }}>
                         My Football Team
                     </span>

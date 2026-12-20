@@ -554,7 +554,7 @@ const coManagerApprove = async (req, res) => {
 /**
  * Co-manager rejects campaign assignment
  * PATCH /api/campaigns/:id/assignments/:userId/reject
- * Body: { rejection_reason? }
+ * Body: { rejection_reason }
  */
 const coManagerReject = async (req, res) => {
   try {
@@ -562,6 +562,10 @@ const coManagerReject = async (req, res) => {
     const { rejection_reason } = req.body;
     const managerId = req.user.id;
     const teamId = req.team.id;
+
+    if (!rejection_reason || typeof rejection_reason !== 'string' || rejection_reason.trim().length === 0) {
+      throw new ValidationError('Rejection reason is required');
+    }
 
     logger.info('Co-manager rejecting campaign assignment', {
       campaign_id: id,

@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useState } from 'react'
+import { Storefront, TShirt, ForkKnife, SoccerBall, Package, PaperPlaneTilt } from 'phosphor-react'
 
 export interface TransactionFormData {
     description: string
@@ -32,11 +33,11 @@ const G = {
 }
 
 const CATEGORIES = [
-    { key: 'san', label: '🏟️ Thuê sân' },
-    { key: 'trang_phuc', label: '👕 Trang phục' },
-    { key: 'an_uong', label: '🍜 Ăn uống' },
-    { key: 'dung_cu', label: '⚽ Dụng cụ' },
-    { key: 'khac', label: '📦 Khác' },
+    { key: 'san', label: 'Thuê sân', Icon: Storefront },
+    { key: 'trang_phuc', label: 'Trang phục', Icon: TShirt },
+    { key: 'an_uong', label: 'Ăn uống', Icon: ForkKnife },
+    { key: 'dung_cu', label: 'Dụng cụ', Icon: SoccerBall },
+    { key: 'khac', label: 'Khác', Icon: Package },
 ]
 
 const labelStyle: React.CSSProperties = {
@@ -83,7 +84,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
             // chosen category into the description instead of silently dropping it.
             const categoryLabel = CATEGORIES.find(c => c.key === formData.category)?.label
             const description = categoryLabel
-                ? `[${categoryLabel.replace(/^\S+\s/, '')}] ${formData.description.trim()}`
+                ? `[${categoryLabel}] ${formData.description.trim()}`
                 : formData.description.trim()
 
             await onSubmit({
@@ -157,7 +158,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
                                 border: `1px solid ${formData.category === cat.key ? 'rgba(245,166,35,0.4)' : G.glassBorder}`,
                                 color: formData.category === cat.key ? G.orange : G.t2,
                             }}>
-                            {cat.label}
+                            <cat.Icon size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 5 }} />{cat.label}
                         </button>
                     ))}
                 </div>
@@ -222,7 +223,7 @@ export const TransactionForm: React.FC<TransactionFormProps> = ({ onSubmit, isLo
                 )}
                 <button type="submit" disabled={busy}
                     style={{ flex: 2, padding: '13px', borderRadius: '12px', border: 'none', background: busy ? 'rgba(245,166,35,0.4)' : G.orange, color: '#FFFFFF', fontWeight: 700, fontSize: '14px', cursor: busy ? 'default' : 'pointer', transition: 'all 0.2s' }}>
-                    {busy ? 'Đang gửi...' : (submitLabel || '📤 Gửi báo cáo chi')}
+                    {busy ? 'Đang gửi...' : (submitLabel || <><PaperPlaneTilt size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Gửi báo cáo chi</>)}
                 </button>
             </div>
         </form>

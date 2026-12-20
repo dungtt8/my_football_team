@@ -1,5 +1,6 @@
 'use client'
 
+import { MapPin } from 'phosphor-react'
 import React from 'react'
 import { AttendanceCheckin } from '@/hooks/useAttendance'
 
@@ -103,7 +104,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
             </p>
             {record.location && (
               <p style={{ margin: 0, fontSize: '12px', color: G.t3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                📍 {record.location}
+                <MapPin size={13} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />{record.location}
               </p>
             )}
           </div>

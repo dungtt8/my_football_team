@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/hooks/useAuth'
 import { useToast } from '@/hooks/useToast'
-import { Gear, Clock, CurrencyDollar, CalendarPlus, Copy, CheckCircle, Calendar } from 'phosphor-react'
+import { ArrowsClockwise, Calendar, CalendarPlus, CheckCircle, Clock, Copy, CurrencyDollar, Gear, Lightbulb, Warning } from 'phosphor-react'
 
 const G = {
     glass: '#FFFFFF', glassBorder: '#E7ECF3',
@@ -470,7 +470,7 @@ export default function TeamSettingsPage() {
                                 }}
                             />
                             <p style={{ fontSize: '12px', color: G.t3, margin: '8px 0 0 0' }}>
-                                💡 Khi để trống hoặc = 0, hệ thống sẽ không tự tạo khoản thu. Khi có giá trị, vào ngày 1 hàng tháng hệ thống tự động tạo một khoản thu "Quỹ đội" với số tiền này và gán cho toàn bộ thành viên đang hoạt động.
+                                <Lightbulb size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Khi để trống hoặc = 0, hệ thống sẽ không tự tạo khoản thu. Khi có giá trị, vào ngày 1 hàng tháng hệ thống tự động tạo một khoản thu "Quỹ đội" với số tiền này và gán cho toàn bộ thành viên đang hoạt động.
                             </p>
                         </div>
 
@@ -505,7 +505,7 @@ export default function TeamSettingsPage() {
                                 }}
                             />
                             <p style={{ fontSize: '12px', color: G.t3, margin: '8px 0 0 0' }}>
-                                💡 Mỗi trận đấu mới tạo sẽ tự động có một khoản chi "Tiền thuê sân" với số tiền này, chờ quản lý duyệt. Để trống hoặc = 0 sẽ không tự tạo.
+                                <Lightbulb size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Mỗi trận đấu mới tạo sẽ tự động có một khoản chi "Tiền thuê sân" với số tiền này, chờ quản lý duyệt. Để trống hoặc = 0 sẽ không tự tạo.
                             </p>
                         </div>
 
@@ -1020,7 +1020,7 @@ export default function TeamSettingsPage() {
                                     (e.currentTarget as any).style.opacity = loadingInvite ? '0.6' : '1';
                                 }}
                             >
-                                {loadingInvite ? 'Đang tạo...' : '🔄 Tạo mã mời mới'}
+                                {loadingInvite ? 'Đang tạo...' : <><ArrowsClockwise size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 6 }} />Tạo mã mời mới</>}
                             </button>
                         )}
                     </div>
@@ -1040,7 +1040,7 @@ export default function TeamSettingsPage() {
                     lineHeight: '1.4',
                 }}
                 >
-                    ⚠️ Chỉ chủ đội mới có quyền thay đổi các cài đặt này
+                    <Warning size={14} weight="bold" style={{ verticalAlign: '-2px', marginRight: 4 }} />Chỉ chủ đội mới có quyền thay đổi các cài đặt này
                 </div>
             )}
         </div>

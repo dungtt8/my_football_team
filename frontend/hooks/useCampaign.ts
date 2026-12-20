@@ -67,7 +67,7 @@ export interface UseCampaignReturn {
     memberConfirm: (campaignId: string, userId: string, billImageUrl: string) => Promise<CampaignAssignment>
     memberReject: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     coManagerApprove: (campaignId: string, userId: string, amount?: number) => Promise<CampaignAssignment>
-    coManagerReject: (campaignId: string, userId: string) => Promise<CampaignAssignment>
+    coManagerReject: (campaignId: string, userId: string, reason: string) => Promise<CampaignAssignment>
     coManagerExempt: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     coManagerReopen: (campaignId: string, userId: string) => Promise<CampaignAssignment>
     closeCampaign: (id: string) => Promise<Campaign>
@@ -212,10 +212,10 @@ export const useCampaign = (): UseCampaignReturn => {
     )
 
     const coManagerReject = useCallback(
-        async (campaignId: string, userId: string) => {
+        async (campaignId: string, userId: string, reason: string) => {
             try {
                 setLocalError(null)
-                return await request<CampaignAssignment>(`/campaigns/${campaignId}/assignments/${userId}/reject`, 'PATCH')
+                return await request<CampaignAssignment>(`/campaigns/${campaignId}/assignments/${userId}/reject`, 'PATCH', { rejection_reason: reason })
             } catch (err) {
                 const error = err instanceof Error ? err : new Error('Failed to reject assignment')
                 setLocalError(error)

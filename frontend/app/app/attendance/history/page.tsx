@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAttendance, AttendanceRecord, UserStats } from '@/hooks/useAttendance'
 import { useAuth } from '@/hooks/useAuth'
+import { CaretLeft, CaretRight } from 'phosphor-react'
 import { useToast } from '@/hooks/useToast'
 import { AttendanceList } from '@/components/Attendance/AttendanceList'
 import { AttendanceStatsCard } from '@/components/Attendance/AttendanceStatsCard'
@@ -47,12 +48,21 @@ export default function AttendanceHistoryPage() {
 
     const recordsPerPage = 20
 
+    // The backend returns one month at a time (YYYY-MM), so history is browsed month by month
+    const curMonth = (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}` })()
+    const [month, setMonth] = useState(curMonth)
+    const shiftMonth = (delta: number) => {
+        const [y, m] = month.split('-').map(Number)
+        const d = new Date(y, m - 1 + delta, 1)
+        setMonth(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+    }
+
     // Load data
     useEffect(() => {
         if (authLoading) return
         const loadData = async () => {
             try {
-                const records = await listAttendance({ limit: 500 })
+                const records = await listAttendance({ month })
                 setAllRecords(records || [])
 
                 if (user) {
@@ -68,7 +78,7 @@ export default function AttendanceHistoryPage() {
         }
 
         loadData()
-    }, [authLoading, user])
+    }, [authLoading, user, month])
 
     // Filter records
     useEffect(() => {
@@ -136,6 +146,13 @@ export default function AttendanceHistoryPage() {
                 <div className="eyebrow">Điểm danh</div>
                 <h1>Lịch sử điểm danh</h1>
                 <p>Xem và tải toàn bộ lịch sử điểm danh của bạn</p>
+            </div>
+
+            {/* Month navigation */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 12 }}>
+                <button type="button" className="btn btn-ghost btn-sm" aria-label="Tháng trước" onClick={() => shiftMonth(-1)}><CaretLeft size={16} weight="bold" /></button>
+                <b style={{ minWidth: 120, textAlign: 'center' }}>Tháng {month.slice(5)}/{month.slice(0, 4)}</b>
+                <button type="button" className="btn btn-ghost btn-sm" aria-label="Tháng sau" disabled={month >= curMonth} onClick={() => shiftMonth(1)}><CaretRight size={16} weight="bold" /></button>
             </div>
 
             {/* Stats Summary */}

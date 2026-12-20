@@ -1,5 +1,6 @@
 'use client'
 
+import { Question, Link, SoccerBall } from 'phosphor-react'
 import React, { useRef, useState } from 'react'
 import { useDialog } from '@/components/Common/Modal'
 import { useAuthContext } from '@/contexts/AuthContext'
@@ -97,7 +98,7 @@ export const TeamSwitcher: React.FC<TeamSwitcherProps> = ({ isOpen, onClose }) =
                 <div style={{ overflowY: 'auto', flex: 1, padding: '0 16px 8px' }}>
                     {allTeams.length === 0 ? (
                         <div style={{ textAlign: 'center', padding: '32px 16px', color: G.t3 }}>
-                            <p style={{ fontSize: '32px', margin: '0 0 8px' }}>🤔</p>
+                            <p style={{ margin: '0 0 8px' }}><Question size={32} weight="bold" /></p>
                             <p style={{ fontSize: '14px', margin: 0 }}>Bạn chưa có đội nào</p>
                         </div>
                     ) : (
@@ -164,11 +165,11 @@ export const TeamSwitcher: React.FC<TeamSwitcherProps> = ({ isOpen, onClose }) =
                 <div style={{ padding: '12px 16px 28px', borderTop: `1px solid ${G.glassBorder}`, display: 'flex', gap: '10px' }}>
                     <button onClick={() => { onClose(); router.push('/onboarding/join') }}
                         style={{ flex: 1, padding: '12px', borderRadius: '12px', border: `1px solid ${G.glassBorder}`, background: G.glass, color: G.t2, fontWeight: 600, fontSize: '13px', cursor: 'pointer' }}>
-                        🔗 Tham gia đội
+                        <Link size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Tham gia đội
                     </button>
                     <button onClick={() => { onClose(); router.push('/onboarding/create') }}
                         style={{ flex: 1, padding: '12px', borderRadius: '12px', border: 'none', background: G.accent, color: '#FFFFFF', fontWeight: 700, fontSize: '13px', cursor: 'pointer' }}>
-                        ⚽ Tạo đội mới
+                        <SoccerBall size={16} weight="bold" style={{ verticalAlign: '-3px', marginRight: 6 }} />Tạo đội mới
                     </button>
                 </div>
             </div>
